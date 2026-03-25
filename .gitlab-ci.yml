@@ -17,4 +17,4 @@ build-image:
     - docker push $IMAGE_TAG
     - docker push $IMAGE_LATEST
   only:
-    - main
+    - master
