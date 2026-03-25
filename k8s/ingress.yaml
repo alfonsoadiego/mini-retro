@@ -1,0 +1,25 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: mini-retro
+  namespace: mini-retro
+  annotations:
+    konghq.com/protocols: "https"
+    konghq.com/https-redirect-status-code: "301"
+spec:
+  ingressClassName: kong
+  tls:
+    - hosts:
+        - retro.alfonsoadiego.es
+      secretName: mini-retro-tls
+  rules:
+    - host: retro.alfonsoadiego.es
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: mini-retro
+                port:
+                  number: 80

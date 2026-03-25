@@ -1,0 +1,24 @@
+{
+  "$schema": "https://raw.githubusercontent.com/stryker-mutator/stryker/master/packages/core/schema/stryker-core.schema.json",
+  "mutate": [
+    "src/models/**/*.ts",
+    "src/ws/messages.ts",
+    "src/auth/session.ts",
+    "src/middleware/rateLimit.ts"
+  ],
+  "testRunner": "command",
+  "commandRunner": {
+    "command": "bun test"
+  },
+  "reporters": ["clear-text", "html"],
+  "htmlReporter": {
+    "fileName": "reports/mutation.html"
+  },
+  "thresholds": {
+    "high": 80,
+    "low": 60,
+    "break": 50
+  },
+  "concurrency": 4,
+  "tempDirName": ".stryker-tmp"
+}

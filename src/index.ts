@@ -1,0 +1,68 @@
+import { Hono } from "hono";
+import { serveStatic } from "hono/bun";
+import { config } from "./config.ts";
+import { initSchema } from "./db/schema.ts";
+import { authRoutes } from "./auth/routes.ts";
+import { adminRoutes } from "./routes/admin.ts";
+import { boardRoutes } from "./routes/board.ts";
+import { wsHandler } from "./ws/handler.ts";
+import { verifySession } from "./auth/session.ts";
+import { getBoard } from "./models/board.ts";
+
+// Initialize database
+initSchema();
+
+const app = new Hono();
+
+// Auth routes (OIDC)
+app.route("/auth", authRoutes);
+
+// API routes
+app.route("/api/admin", adminRoutes);
+app.route("/api", boardRoutes);
+
+// SPA routes - serve board.html for /board/:id
+app.get("/board/:id", async (c) => {
+  const file = Bun.file("./public/board.html");
+  return new Response(await file.text(), {
+    headers: { "content-type": "text/html; charset=utf-8" },
+  });
+});
+
+// Static files
+app.use("/*", serveStatic({ root: "./public" }));
+
+console.log(`Mini Retro running on http://localhost:${config.port}`);
+
+const server = Bun.serve({
+  port: config.port,
+  async fetch(req, server) {
+    const url = new URL(req.url);
+
+    // Handle WebSocket upgrade for /ws/:boardId
+    const wsMatch = url.pathname.match(/^\/ws\/([^/]+)$/);
+    if (wsMatch && req.headers.get("upgrade")?.toLowerCase() === "websocket") {
+      const boardId = wsMatch[1]!;
+      const token = url.searchParams.get("token");
+
+      if (!boardId || !token) {
+        return new Response("Missing boardId or token", { status: 400 });
+      }
+
+      const upgraded = server.upgrade(req, {
+        data: {
+          boardId,
+          pendingToken: token,
+          participantId: crypto.randomUUID(),
+        },
+      });
+
+      if (upgraded) return undefined;
+      return new Response("WebSocket upgrade failed", { status: 500 });
+    }
+
+    // Everything else goes to Hono
+    return app.fetch(req);
+  },
+  websocket: wsHandler,
+});
