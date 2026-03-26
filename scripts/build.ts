@@ -1,6 +1,6 @@
-import { $ } from "bun";
-
 console.log("Building frontend...");
+
+const conditions = ["default"];
 
 // Build admin app
 await Bun.build({
@@ -10,6 +10,7 @@ await Bun.build({
   format: "esm",
   minify: true,
   naming: "[name].[ext]",
+  conditions,
 });
 
 // Build board app
@@ -20,6 +21,7 @@ await Bun.build({
   format: "esm",
   minify: true,
   naming: "[name].[ext]",
+  conditions,
 });
 
 console.log("Build complete!");
