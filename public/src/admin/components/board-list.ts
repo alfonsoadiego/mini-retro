@@ -1,14 +1,18 @@
-import { LitElement, html, css } from "lit";
-import { customElement, state } from "lit/decorators.js";
+import { LitElement, html } from "lit";
 import { listBoards, deleteBoard, type Board } from "../api.ts";
 
-@customElement("retro-board-list")
 export class RetroBoardList extends LitElement {
+  static properties = {
+    boards: { state: true },
+    loading: { state: true },
+    copiedId: { state: true },
+  };
+
   createRenderRoot() { return this; }
 
-  @state() boards: Board[] = [];
-  @state() loading = true;
-  @state() copiedId: string | null = null;
+  boards: Board[] = [];
+  loading = true;
+  copiedId: string | null = null;
 
   async connectedCallback() {
     super.connectedCallback();
@@ -70,44 +74,24 @@ export class RetroBoardList extends LitElement {
                 <span>${this._formatDate(board.created_at)}</span>
               </div>
               <div class="board-actions">
-                <button
-                  class="btn btn-primary"
-                  @click=${() => window.open(`/board/${board.id}`, "_blank")}
-                >
-                  Open
-                </button>
-                <button
-                  class="btn ${this.copiedId === board.id ? "btn-copied" : "btn-ghost"}"
-                  @click=${() => this._copyLink(board.id)}
-                >
+                <button class="btn btn-primary" @click=${() => window.open(`/board/${board.id}`, "_blank")}>Open</button>
+                <button class="btn ${this.copiedId === board.id ? "btn-copied" : "btn-ghost"}" @click=${() => this._copyLink(board.id)}>
                   ${this.copiedId === board.id ? "Copied!" : "Copy link"}
                 </button>
-                <button
-                  class="btn btn-danger"
-                  @click=${() => this._delete(board.id, board.name)}
-                >
-                  Delete
-                </button>
+                <button class="btn btn-danger" @click=${() => this._delete(board.id, board.name)}>Delete</button>
               </div>
             </div>
           `
         )}
-
-        <button
-          class="create-board-btn"
-          @click=${() => this.dispatchEvent(new CustomEvent("create-board"))}
-        >
+        <button class="create-board-btn" @click=${() => this.dispatchEvent(new CustomEvent("create-board"))}>
           <span style="font-size: 1.5rem">+</span>
           New Board
         </button>
       </div>
-
       ${this.boards.length === 0 && !this.loading
-        ? html`<div class="empty-state">
-            <h3>No boards yet</h3>
-            <p>Create your first retrospective board to get started.</p>
-          </div>`
+        ? html`<div class="empty-state"><h3>No boards yet</h3><p>Create your first retrospective board to get started.</p></div>`
         : null}
     `;
   }
 }
+customElements.define("retro-board-list", RetroBoardList);

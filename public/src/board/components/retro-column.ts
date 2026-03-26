@@ -1,16 +1,22 @@
-import { LitElement, html, css } from "lit";
-import { customElement, property, state } from "lit/decorators.js";
+import { LitElement, html } from "lit";
 import type { Column, Card } from "../store.ts";
 
-@customElement("retro-column")
 export class RetroColumn extends LitElement {
+  static properties = {
+    column: { type: Object },
+    currentUserSub: { type: String },
+    newCardText: { state: true },
+    editingCardId: { state: true },
+    editText: { state: true },
+  };
+
   createRenderRoot() { return this; }
 
-  @property({ type: Object }) column!: Column & { cards: Card[] };
-  @property() currentUserSub = "";
-  @state() private newCardText = "";
-  @state() private editingCardId: string | null = null;
-  @state() private editText = "";
+  column!: Column & { cards: Card[] };
+  currentUserSub = "";
+  newCardText = "";
+  editingCardId: string | null = null;
+  editText = "";
 
   private _send(detail: Record<string, unknown>) {
     this.dispatchEvent(
@@ -68,21 +74,11 @@ export class RetroColumn extends LitElement {
     return html`
       <div class="retro-column" style="--col-accent: ${col.color}">
         <div class="column-header">
-          <input
-            type="color"
-            class="column-color-picker"
-            .value=${col.color}
-            @change=${this._recolor}
-            title="Change column color"
-          />
-          <input
-            class="column-title"
-            .value=${col.name}
+          <input type="color" class="column-color-picker" .value=${col.color}
+            @change=${this._recolor} title="Change column color" />
+          <input class="column-title" .value=${col.name}
             @blur=${this._renameColumn}
-            @keydown=${(e: KeyboardEvent) => {
-              if (e.key === "Enter") (e.target as HTMLInputElement).blur();
-            }}
-          />
+            @keydown=${(e: KeyboardEvent) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
           <span class="column-card-count">${col.cards.length}</span>
         </div>
 
@@ -91,22 +87,17 @@ export class RetroColumn extends LitElement {
             this.editingCardId === card.id
               ? html`
                   <div class="retro-card">
-                    <textarea
-                      class="edit-card-textarea"
-                      .value=${this.editText}
-                      @input=${(e: InputEvent) =>
-                        (this.editText = (e.target as HTMLTextAreaElement).value)}
+                    <textarea class="edit-card-textarea" .value=${this.editText}
+                      @input=${(e: InputEvent) => (this.editText = (e.target as HTMLTextAreaElement).value)}
                       @keydown=${(e: KeyboardEvent) => {
                         if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) this._saveEdit();
                         if (e.key === "Escape") this._cancelEdit();
-                      }}
-                    ></textarea>
+                      }}></textarea>
                     <div class="edit-actions">
                       <button class="btn btn-ghost" style="padding:4px 10px;font-size:0.7rem" @click=${this._cancelEdit}>Cancel</button>
                       <button class="btn btn-primary" style="padding:4px 10px;font-size:0.7rem" @click=${this._saveEdit}>Save</button>
                     </div>
-                  </div>
-                `
+                  </div>`
               : html`
                   <div class="retro-card">
                     <div class="card-content">${card.content}</div>
@@ -118,51 +109,29 @@ export class RetroColumn extends LitElement {
                       <div class="card-actions">
                         ${card.author_id === this.currentUserSub
                           ? html`
-                              <button
-                                class="card-action-btn"
-                                title="Edit"
-                                @click=${() => this._startEdit(card)}
-                              >
-                                &#9998;
-                              </button>
-                              <button
-                                class="card-action-btn delete"
-                                title="Delete"
-                                @click=${() => this._deleteCard(card.id)}
-                              >
-                                &#10005;
-                              </button>
-                            `
+                              <button class="card-action-btn" title="Edit" @click=${() => this._startEdit(card)}>&#9998;</button>
+                              <button class="card-action-btn delete" title="Delete" @click=${() => this._deleteCard(card.id)}>&#10005;</button>`
                           : null}
                       </div>
                     </div>
-                  </div>
-                `
+                  </div>`
           )}
         </div>
 
         <div class="add-card-form">
-          <textarea
-            class="add-card-textarea"
-            placeholder="Add a card..."
+          <textarea class="add-card-textarea" placeholder="Add a card..."
             .value=${this.newCardText}
-            @input=${(e: InputEvent) =>
-              (this.newCardText = (e.target as HTMLTextAreaElement).value)}
-            @keydown=${(e: KeyboardEvent) => {
-              if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) this._addCard();
-            }}
+            @input=${(e: InputEvent) => (this.newCardText = (e.target as HTMLTextAreaElement).value)}
+            @keydown=${(e: KeyboardEvent) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) this._addCard(); }}
           ></textarea>
           ${this.newCardText.trim()
-            ? html`
-                <div class="add-card-actions">
-                  <button class="btn btn-primary" @click=${this._addCard}>
-                    Add card
-                  </button>
-                </div>
-              `
+            ? html`<div class="add-card-actions">
+                <button class="btn btn-primary" @click=${this._addCard}>Add card</button>
+              </div>`
             : null}
         </div>
       </div>
     `;
   }
 }
+customElements.define("retro-column", RetroColumn);

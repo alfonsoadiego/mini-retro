@@ -1,19 +1,24 @@
-import { LitElement, html, css } from "lit";
-import { customElement, state } from "lit/decorators.js";
+import { LitElement, html } from "lit";
 import { getCurrentUser, redirectToLogin, getWsToken, type UserInfo } from "../shared/auth.ts";
 import { WsClient } from "./ws-client.ts";
 import { store, type BoardState, type BoardData, type Participant, type Card, type Column } from "./store.ts";
 import "./components/participant-sidebar.ts";
 import "./components/retro-column.ts";
 
-@customElement("retro-board-app")
 export class RetroBoardApp extends LitElement {
+  static properties = {
+    user: { state: true },
+    boardState: { state: true },
+    loading: { state: true },
+    error: { state: true },
+  };
+
   createRenderRoot() { return this; }
 
-  @state() user: UserInfo | null = null;
-  @state() boardState: BoardState = store.getState();
-  @state() loading = true;
-  @state() error = "";
+  user: UserInfo | null = null;
+  boardState: BoardState = store.getState();
+  loading = true;
+  error = "";
 
   private ws: WsClient | null = null;
   private unsubscribe: (() => void) | null = null;
@@ -21,14 +26,12 @@ export class RetroBoardApp extends LitElement {
   async connectedCallback() {
     super.connectedCallback();
 
-    // Auth check
     this.user = await getCurrentUser();
     if (!this.user) {
       this.loading = false;
       return;
     }
 
-    // Extract board ID from URL
     const boardId = window.location.pathname.split("/board/")[1];
     if (!boardId) {
       this.error = "Invalid board URL";
@@ -36,12 +39,10 @@ export class RetroBoardApp extends LitElement {
       return;
     }
 
-    // Subscribe to store
     this.unsubscribe = store.subscribe(() => {
       this.boardState = store.getState();
     });
 
-    // Get WS token from server (cookie is httpOnly, can't read from JS)
     const token = await getWsToken();
     if (!token) {
       this.error = "Failed to get WebSocket token";
@@ -174,24 +175,15 @@ export class RetroBoardApp extends LitElement {
               ></retro-column>
             `
           )}
-
           ${board.columns.length < 5
-            ? html`
-                <button
-                  class="add-column-btn"
-                  @click=${() => {
-                    const name = prompt("Column name:");
-                    if (name?.trim()) {
-                      this._sendMessage({ type: "column:add", name: name.trim() });
-                    }
-                  }}
-                >
-                  + Add column
-                </button>
-              `
+            ? html`<button class="add-column-btn" @click=${() => {
+                const name = prompt("Column name:");
+                if (name?.trim()) this._sendMessage({ type: "column:add", name: name.trim() });
+              }}>+ Add column</button>`
             : null}
         </div>
       </div>
     `;
   }
 }
+customElements.define("retro-board-app", RetroBoardApp);

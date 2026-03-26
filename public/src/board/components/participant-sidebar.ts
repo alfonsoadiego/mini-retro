@@ -1,5 +1,4 @@
-import { LitElement, html, css } from "lit";
-import { customElement, property } from "lit/decorators.js";
+import { LitElement, html } from "lit";
 import type { Participant } from "../store.ts";
 
 const AVATAR_COLORS = [
@@ -15,14 +14,20 @@ function getAvatarColor(name: string): string {
   return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length]!;
 }
 
-@customElement("retro-participant-sidebar")
 export class RetroParticipantSidebar extends LitElement {
+  static properties = {
+    boardName: { type: String },
+    participants: { type: Array },
+    currentUserSub: { type: String },
+    connectionStatus: { type: String },
+  };
+
   createRenderRoot() { return this; }
 
-  @property() boardName = "";
-  @property({ type: Array }) participants: Participant[] = [];
-  @property() currentUserSub = "";
-  @property() connectionStatus: "connected" | "connecting" | "disconnected" = "disconnected";
+  boardName = "";
+  participants: Participant[] = [];
+  currentUserSub = "";
+  connectionStatus: "connected" | "connecting" | "disconnected" = "disconnected";
 
   render() {
     return html`
@@ -32,7 +37,6 @@ export class RetroParticipantSidebar extends LitElement {
           <span class="sidebar-back-label">Boards</span>
         </a>
         <div class="board-title">${this.boardName}</div>
-
         <div class="connection-status">
           <span class="connection-dot ${this.connectionStatus}"></span>
           ${this.connectionStatus === "connected"
@@ -41,22 +45,17 @@ export class RetroParticipantSidebar extends LitElement {
               ? "Connecting..."
               : "Disconnected"}
         </div>
-
         <div>
           <div class="sidebar-header">
             <h2>Participants</h2>
             <span class="participant-count">${this.participants.length}</span>
           </div>
         </div>
-
         <div class="participant-list">
           ${this.participants.map(
             (p) => html`
               <div class="participant-badge">
-                <div
-                  class="participant-avatar"
-                  style="background: ${getAvatarColor(p.name)}"
-                >
+                <div class="participant-avatar" style="background: ${getAvatarColor(p.name)}">
                   ${p.name.charAt(0).toUpperCase()}
                 </div>
                 <span class="participant-name">${p.name}</span>
@@ -71,3 +70,4 @@ export class RetroParticipantSidebar extends LitElement {
     `;
   }
 }
+customElements.define("retro-participant-sidebar", RetroParticipantSidebar);

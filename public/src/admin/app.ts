@@ -1,17 +1,22 @@
 import { LitElement, html } from "lit";
-import { customElement, state } from "lit/decorators.js";
 import { getCurrentUser, redirectToLogin, type UserInfo } from "../shared/auth.ts";
 import "./components/board-list.ts";
 import "./components/board-create-dialog.ts";
 
-@customElement("retro-admin-app")
 export class RetroAdminApp extends LitElement {
+  static properties = {
+    user: { state: true },
+    loading: { state: true },
+    showCreateDialog: { state: true },
+    authError: { state: true },
+  };
+
   createRenderRoot() { return this; }
 
-  @state() user: UserInfo | null = null;
-  @state() loading = true;
-  @state() showCreateDialog = false;
-  @state() authError = "";
+  user: UserInfo | null = null;
+  loading = true;
+  showCreateDialog = false;
+  authError = "";
 
   async connectedCallback() {
     super.connectedCallback();
@@ -35,7 +40,6 @@ export class RetroAdminApp extends LitElement {
       `;
     }
 
-    // Not authenticated - show login screen
     if (!this.user) {
       return html`
         <div class="login-screen">
@@ -50,7 +54,6 @@ export class RetroAdminApp extends LitElement {
       `;
     }
 
-    // Authenticated but no admin role
     if (this.authError) {
       return html`
         <div class="login-screen">
@@ -66,7 +69,6 @@ export class RetroAdminApp extends LitElement {
       `;
     }
 
-    // Authenticated admin
     const initial = this.user.name.charAt(0).toUpperCase();
 
     return html`
@@ -108,3 +110,4 @@ export class RetroAdminApp extends LitElement {
     if (list) (list as any).refresh();
   }
 }
+customElements.define("retro-admin-app", RetroAdminApp);
