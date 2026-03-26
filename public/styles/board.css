@@ -375,14 +375,14 @@
 }
 
 .reaction-add-btn {
-  width: 24px;
-  height: 24px;
+  width: 26px;
+  height: 26px;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.8rem;
-  color: var(--text-muted);
+  font-size: 0.9rem;
+  color: var(--text-secondary);
   background: var(--bg-glass);
   border: 1px solid var(--border-glass);
   cursor: pointer;
@@ -396,9 +396,9 @@
 
 .reaction-picker {
   position: absolute;
-  bottom: 100%;
+  top: 100%;
   left: 0;
-  margin-bottom: 4px;
+  margin-top: 4px;
   display: flex;
   gap: 2px;
   padding: 4px 6px;
