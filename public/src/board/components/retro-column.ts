@@ -94,23 +94,25 @@ export class RetroColumn extends LitElement {
     }
 
     return html`
-      <div class="card-reactions">
+      <div class="card-reactions" style="display:flex;flex-wrap:wrap;gap:4px;margin-top:8px;align-items:center">
         ${Array.from(groups.entries()).map(
           ([emoji, g]) => html`
             <button
               class="reaction-chip ${g.myVote ? "my-vote" : ""}"
+              style="display:inline-flex;align-items:center;gap:3px;padding:2px 8px;border-radius:999px;font-size:0.75rem;background:var(--bg-glass);border:1px solid var(--border-glass);cursor:pointer"
               title="${g.users.join(", ")}"
               @click=${() => this._react(card.id, emoji)}
             >${emoji} ${g.count}</button>
           `
         )}
-        <div class="reaction-add-wrapper">
-          <button class="reaction-add-btn" @click=${() => this._togglePicker(card.id)}>+</button>
+        <div style="position:relative">
+          <button style="width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:0.9rem;color:var(--text-secondary);background:var(--bg-glass);border:1px solid var(--border-glass);cursor:pointer"
+            @click=${() => this._togglePicker(card.id)}>+</button>
           ${this.pickerCardId === card.id
             ? html`
-                <div class="reaction-picker">
+                <div style="position:absolute;top:100%;left:0;margin-top:4px;display:flex;gap:2px;padding:4px 6px;background:var(--bg-secondary);border:1px solid var(--border-glass);border-radius:8px;box-shadow:var(--shadow);z-index:10">
                   ${EMOJIS.map(
-                    (e) => html`<button class="reaction-picker-btn" @click=${() => this._react(card.id, e)}>${e}</button>`
+                    (e) => html`<button style="width:28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:4px;font-size:1rem;cursor:pointer;background:none;border:none" @click=${() => this._react(card.id, e)}>${e}</button>`
                   )}
                 </div>
               `
