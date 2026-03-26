@@ -22,12 +22,20 @@ export class RetroParticipantSidebar extends LitElement {
     connectionStatus: { type: String },
   };
 
+  declare boardName: string;
+  declare participants: Participant[];
+  declare currentUserSub: string;
+  declare connectionStatus: "connected" | "connecting" | "disconnected";
+
   createRenderRoot() { return this; }
 
-  boardName = "";
-  participants: Participant[] = [];
-  currentUserSub = "";
-  connectionStatus: "connected" | "connecting" | "disconnected" = "disconnected";
+  constructor() {
+    super();
+    this.boardName = "";
+    this.participants = [];
+    this.currentUserSub = "";
+    this.connectionStatus = "disconnected";
+  }
 
   render() {
     return html`

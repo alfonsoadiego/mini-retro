@@ -13,15 +13,23 @@ export class RetroBoardApp extends LitElement {
     error: { state: true },
   };
 
-  createRenderRoot() { return this; }
+  declare user: UserInfo | null;
+  declare boardState: BoardState;
+  declare loading: boolean;
+  declare error: string;
 
-  user: UserInfo | null = null;
-  boardState: BoardState = store.getState();
-  loading = true;
-  error = "";
+  createRenderRoot() { return this; }
 
   private ws: WsClient | null = null;
   private unsubscribe: (() => void) | null = null;
+
+  constructor() {
+    super();
+    this.user = null;
+    this.boardState = store.getState();
+    this.loading = true;
+    this.error = "";
+  }
 
   async connectedCallback() {
     super.connectedCallback();

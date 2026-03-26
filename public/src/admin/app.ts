@@ -11,12 +11,20 @@ export class RetroAdminApp extends LitElement {
     authError: { state: true },
   };
 
+  declare user: UserInfo | null;
+  declare loading: boolean;
+  declare showCreateDialog: boolean;
+  declare authError: string;
+
   createRenderRoot() { return this; }
 
-  user: UserInfo | null = null;
-  loading = true;
-  showCreateDialog = false;
-  authError = "";
+  constructor() {
+    super();
+    this.user = null;
+    this.loading = true;
+    this.showCreateDialog = false;
+    this.authError = "";
+  }
 
   async connectedCallback() {
     super.connectedCallback();

@@ -8,11 +8,18 @@ export class RetroBoardList extends LitElement {
     copiedId: { state: true },
   };
 
+  declare boards: Board[];
+  declare loading: boolean;
+  declare copiedId: string | null;
+
   createRenderRoot() { return this; }
 
-  boards: Board[] = [];
-  loading = true;
-  copiedId: string | null = null;
+  constructor() {
+    super();
+    this.boards = [];
+    this.loading = true;
+    this.copiedId = null;
+  }
 
   async connectedCallback() {
     super.connectedCallback();

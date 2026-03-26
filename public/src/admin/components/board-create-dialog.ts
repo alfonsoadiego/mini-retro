@@ -9,12 +9,20 @@ export class RetroBoardCreateDialog extends LitElement {
     error: { state: true },
   };
 
+  declare name: string;
+  declare columns: string[];
+  declare submitting: boolean;
+  declare error: string;
+
   createRenderRoot() { return this; }
 
-  name = "";
-  columns = ["What went well", "What didn't go well", "What can we improve"];
-  submitting = false;
-  error = "";
+  constructor() {
+    super();
+    this.name = "";
+    this.columns = ["What went well", "What didn't go well", "What can we improve"];
+    this.submitting = false;
+    this.error = "";
+  }
 
   private _close() {
     this.dispatchEvent(new CustomEvent("close"));

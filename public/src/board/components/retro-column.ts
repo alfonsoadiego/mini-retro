@@ -10,13 +10,21 @@ export class RetroColumn extends LitElement {
     editText: { state: true },
   };
 
+  declare column: Column & { cards: Card[] };
+  declare currentUserSub: string;
+  declare newCardText: string;
+  declare editingCardId: string | null;
+  declare editText: string;
+
   createRenderRoot() { return this; }
 
-  column!: Column & { cards: Card[] };
-  currentUserSub = "";
-  newCardText = "";
-  editingCardId: string | null = null;
-  editText = "";
+  constructor() {
+    super();
+    this.currentUserSub = "";
+    this.newCardText = "";
+    this.editingCardId = null;
+    this.editText = "";
+  }
 
   private _send(detail: Record<string, unknown>) {
     this.dispatchEvent(
