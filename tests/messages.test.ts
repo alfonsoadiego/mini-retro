@@ -231,6 +231,34 @@ describe("parseClientMessage", () => {
     });
   });
 
+  describe("cursor:move", () => {
+    it("should parse valid cursor:move", () => {
+      const msg = parseClientMessage(JSON.stringify({ type: "cursor:move", x: 50.5, y: 30.2 }));
+      expect(msg).toEqual({ type: "cursor:move", x: 50.5, y: 30.2 });
+    });
+
+    it("should accept negative coordinates (hide signal)", () => {
+      const msg = parseClientMessage(JSON.stringify({ type: "cursor:move", x: -1, y: -1 }));
+      expect(msg).toEqual({ type: "cursor:move", x: -1, y: -1 });
+    });
+
+    it("should reject missing x", () => {
+      expect(parseClientMessage(JSON.stringify({ type: "cursor:move", y: 10 }))).toBeNull();
+    });
+
+    it("should reject missing y", () => {
+      expect(parseClientMessage(JSON.stringify({ type: "cursor:move", x: 10 }))).toBeNull();
+    });
+
+    it("should reject non-number x", () => {
+      expect(parseClientMessage(JSON.stringify({ type: "cursor:move", x: "50", y: 30 }))).toBeNull();
+    });
+
+    it("should reject non-number y", () => {
+      expect(parseClientMessage(JSON.stringify({ type: "cursor:move", x: 50, y: "30" }))).toBeNull();
+    });
+  });
+
   describe("invalid messages", () => {
     it("should reject invalid JSON", () => {
       expect(parseClientMessage("not json")).toBeNull();

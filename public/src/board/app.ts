@@ -4,6 +4,7 @@ import { WsClient } from "./ws-client.ts";
 import { store, type BoardState, type BoardData, type Participant, type Card, type Column } from "./store.ts";
 import "./components/participant-sidebar.ts";
 import "./components/retro-column.ts";
+import "./components/cursor-overlay.ts";
 
 export class RetroBoardApp extends LitElement {
   static properties = {
@@ -22,6 +23,32 @@ export class RetroBoardApp extends LitElement {
 
   private ws: WsClient | null = null;
   private unsubscribe: (() => void) | null = null;
+  private lastCursorSend = 0;
+  private lastCursorX = -1;
+  private lastCursorY = -1;
+
+  private _handleMouseMove = (e: MouseEvent) => {
+    const now = Date.now();
+    if (now - this.lastCursorSend < 50) return;
+
+    const target = (e.currentTarget as HTMLElement);
+    const rect = target.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width) * 100;
+    const y = ((e.clientY - rect.top) / rect.height) * 100;
+
+    if (Math.abs(x - this.lastCursorX) < 0.5 && Math.abs(y - this.lastCursorY) < 0.5) return;
+
+    this.lastCursorX = x;
+    this.lastCursorY = y;
+    this.lastCursorSend = now;
+    this.ws?.send({ type: "cursor:move", x, y });
+  };
+
+  private _handleMouseLeave = () => {
+    this.ws?.send({ type: "cursor:move", x: -1, y: -1 });
+    this.lastCursorX = -1;
+    this.lastCursorY = -1;
+  };
 
   async connectedCallback() {
     super.connectedCallback();
@@ -70,7 +97,18 @@ export class RetroBoardApp extends LitElement {
     });
 
     this.ws.on("participant:left", (msg) => {
-      store.removeParticipant(msg.participantId as string);
+      const pid = msg.participantId as string;
+      store.removeParticipant(pid);
+      store.removeCursor(pid);
+    });
+
+    this.ws.on("cursor:moved", (msg) => {
+      store.updateCursor(
+        msg.participantId as string,
+        msg.name as string,
+        msg.x as number,
+        msg.y as number
+      );
     });
 
     this.ws.on("card:added", (msg) => {
@@ -153,7 +191,7 @@ export class RetroBoardApp extends LitElement {
       `;
     }
 
-    const { board, participants, connectionStatus } = this.boardState || {};
+    const { board, participants, cursors, connectionStatus } = this.boardState || {};
     if (!board) return html`<div class="loading">Loading board...</div>`;
 
     return html`
@@ -165,7 +203,11 @@ export class RetroBoardApp extends LitElement {
           .connectionStatus=${connectionStatus}
         ></retro-participant-sidebar>
 
-        <div class="board-main">
+        <div class="board-main"
+          @mousemove=${this._handleMouseMove}
+          @mouseleave=${this._handleMouseLeave}
+        >
+          <retro-cursor-overlay .cursors=${cursors}></retro-cursor-overlay>
           ${board.columns.map(
             (col) => html`
               <retro-column

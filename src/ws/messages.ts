@@ -7,7 +7,8 @@ export type ClientMessage =
   | { type: "column:rename"; columnId: string; name: string }
   | { type: "column:add"; name: string }
   | { type: "column:delete"; columnId: string }
-  | { type: "column:recolor"; columnId: string; color: string };
+  | { type: "column:recolor"; columnId: string; color: string }
+  | { type: "cursor:move"; x: number; y: number };
 
 export function parseClientMessage(raw: string): ClientMessage | null {
   try {
@@ -65,6 +66,10 @@ export function parseClientMessage(raw: string): ClientMessage | null {
           return null;
         if (!/^#[0-9a-fA-F]{6}$/.test(msg.color)) return null;
         return { type: "column:recolor", columnId: msg.columnId, color: msg.color };
+
+      case "cursor:move":
+        if (typeof msg.x !== "number" || typeof msg.y !== "number") return null;
+        return { type: "cursor:move", x: msg.x, y: msg.y };
 
       default:
         return null;

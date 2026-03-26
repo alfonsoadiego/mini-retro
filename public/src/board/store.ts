@@ -29,9 +29,18 @@ export interface BoardData {
   columns: (Column & { cards: Card[] })[];
 }
 
+export interface CursorInfo {
+  participantId: string;
+  name: string;
+  x: number;
+  y: number;
+  lastUpdate: number;
+}
+
 export interface BoardState {
   board: BoardData | null;
   participants: Participant[];
+  cursors: Map<string, CursorInfo>;
   connectionStatus: "connected" | "connecting" | "disconnected";
 }
 
@@ -41,6 +50,7 @@ class Store {
   private state: BoardState = {
     board: null,
     participants: [],
+    cursors: new Map(),
     connectionStatus: "disconnected",
   };
 
@@ -194,6 +204,24 @@ class Store {
       ...this.state,
       board: { ...this.state.board, columns },
     };
+    this.notify();
+  }
+
+  updateCursor(participantId: string, name: string, x: number, y: number) {
+    const cursors = new Map(this.state.cursors);
+    if (x < 0 || y < 0) {
+      cursors.delete(participantId);
+    } else {
+      cursors.set(participantId, { participantId, name, x, y, lastUpdate: Date.now() });
+    }
+    this.state = { ...this.state, cursors };
+    this.notify();
+  }
+
+  removeCursor(participantId: string) {
+    const cursors = new Map(this.state.cursors);
+    cursors.delete(participantId);
+    this.state = { ...this.state, cursors };
     this.notify();
   }
 }

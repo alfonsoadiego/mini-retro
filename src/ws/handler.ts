@@ -9,6 +9,7 @@ import {
   joinRoom,
   leaveRoom,
   broadcastToAll,
+  broadcastToRoom,
   type WsData,
 } from "./rooms.ts";
 import { config } from "../config.ts";
@@ -195,6 +196,21 @@ export const wsHandler = {
             JSON.stringify({ type: "column:deleted", columnId: msg.columnId })
           );
         }
+        break;
+      }
+
+      case "cursor:move": {
+        broadcastToRoom(
+          boardId,
+          JSON.stringify({
+            type: "cursor:moved",
+            participantId: ws.data.participantId,
+            name: user.name,
+            x: msg.x,
+            y: msg.y,
+          }),
+          ws.data.participantId
+        );
         break;
       }
     }
