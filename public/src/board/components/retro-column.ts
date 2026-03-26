@@ -94,7 +94,7 @@ export class RetroColumn extends LitElement {
     }
 
     return html`
-      <div class="card-reactions" style="display:flex;flex-wrap:wrap;gap:4px;margin-top:8px;align-items:center">
+      <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:8px;align-items:center;padding:4px;border:1px dashed red">
         ${Array.from(groups.entries()).map(
           ([emoji, g]) => html`
             <button
