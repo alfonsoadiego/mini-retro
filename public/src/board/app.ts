@@ -23,14 +23,6 @@ export class RetroBoardApp extends LitElement {
   private ws: WsClient | null = null;
   private unsubscribe: (() => void) | null = null;
 
-  constructor() {
-    super();
-    this.user = null;
-    this.boardState = store.getState();
-    this.loading = true;
-    this.error = "";
-  }
-
   async connectedCallback() {
     super.connectedCallback();
 
@@ -133,7 +125,7 @@ export class RetroBoardApp extends LitElement {
   }
 
   render() {
-    if (this.loading) {
+    if (this.loading !== false) {
       return html`<div class="loading">Connecting to board...</div>`;
     }
 
@@ -161,7 +153,7 @@ export class RetroBoardApp extends LitElement {
       `;
     }
 
-    const { board, participants, connectionStatus } = this.boardState;
+    const { board, participants, connectionStatus } = this.boardState || {};
     if (!board) return html`<div class="loading">Loading board...</div>`;
 
     return html`

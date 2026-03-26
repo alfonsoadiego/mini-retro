@@ -29,14 +29,6 @@ export class RetroParticipantSidebar extends LitElement {
 
   createRenderRoot() { return this; }
 
-  constructor() {
-    super();
-    this.boardName = "";
-    this.participants = [];
-    this.currentUserSub = "";
-    this.connectionStatus = "disconnected";
-  }
-
   render() {
     return html`
       <aside class="sidebar">
@@ -44,9 +36,9 @@ export class RetroParticipantSidebar extends LitElement {
           <span style="font-size:1.1rem">&#8592;</span>
           <span class="sidebar-back-label">Boards</span>
         </a>
-        <div class="board-title">${this.boardName}</div>
+        <div class="board-title">${this.boardName || ""}</div>
         <div class="connection-status">
-          <span class="connection-dot ${this.connectionStatus}"></span>
+          <span class="connection-dot ${this.connectionStatus || "disconnected"}"></span>
           ${this.connectionStatus === "connected"
             ? "Connected"
             : this.connectionStatus === "connecting"
@@ -56,11 +48,11 @@ export class RetroParticipantSidebar extends LitElement {
         <div>
           <div class="sidebar-header">
             <h2>Participants</h2>
-            <span class="participant-count">${this.participants.length}</span>
+            <span class="participant-count">${(this.participants || []).length}</span>
           </div>
         </div>
         <div class="participant-list">
-          ${this.participants.map(
+          ${(this.participants || []).map(
             (p) => html`
               <div class="participant-badge">
                 <div class="participant-avatar" style="background: ${getAvatarColor(p.name)}">

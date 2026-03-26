@@ -16,12 +16,12 @@ export class RetroBoardCreateDialog extends LitElement {
 
   createRenderRoot() { return this; }
 
-  constructor() {
-    super();
-    this.name = "";
-    this.columns = ["What went well", "What didn't go well", "What can we improve"];
-    this.submitting = false;
-    this.error = "";
+  connectedCallback() {
+    super.connectedCallback();
+    this.name = this.name ?? "";
+    this.columns = this.columns ?? ["What went well", "What didn't go well", "What can we improve"];
+    this.submitting = this.submitting ?? false;
+    this.error = this.error ?? "";
   }
 
   private _close() {
@@ -43,12 +43,12 @@ export class RetroBoardCreateDialog extends LitElement {
   }
 
   private async _submit() {
-    if (!this.name.trim()) {
+    if (!(this.name || "").trim()) {
       this.error = "Board name is required";
       return;
     }
 
-    const validColumns = this.columns.filter((c) => c.trim());
+    const validColumns = (this.columns || []).filter((c) => c.trim());
     if (validColumns.length === 0) {
       this.error = "At least one column is required";
       return;
@@ -76,25 +76,25 @@ export class RetroBoardCreateDialog extends LitElement {
           <div class="form-group">
             <label>Board name</label>
             <input class="input" type="text" placeholder="Sprint 42 Retro"
-              .value=${this.name}
+              .value=${this.name || ""}
               @input=${(e: InputEvent) => (this.name = (e.target as HTMLInputElement).value)}
               @keydown=${(e: KeyboardEvent) => e.key === "Enter" && this._submit()}
               autofocus />
           </div>
           <div class="form-group">
             <label>Columns</label>
-            ${this.columns.map((col, i) => html`
+            ${(this.columns || []).map((col, i) => html`
               <div style="display:flex;gap:8px;margin-bottom:8px">
                 <input class="input" type="text" .value=${col}
                   @input=${(e: InputEvent) => this._updateColumn(i, (e.target as HTMLInputElement).value)}
                   placeholder="Column name" />
-                ${this.columns.length > 1
+                ${(this.columns || []).length > 1
                   ? html`<button class="btn btn-danger" style="padding:8px;flex-shrink:0"
                       @click=${() => this._removeColumn(i)}>&times;</button>`
                   : null}
               </div>
             `)}
-            ${this.columns.length < 5
+            ${(this.columns || []).length < 5
               ? html`<button class="btn btn-ghost" style="width:100%;margin-top:4px"
                   @click=${this._addColumn}>+ Add column</button>`
               : null}

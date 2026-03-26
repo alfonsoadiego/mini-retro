@@ -14,13 +14,6 @@ export class RetroBoardList extends LitElement {
 
   createRenderRoot() { return this; }
 
-  constructor() {
-    super();
-    this.boards = [];
-    this.loading = true;
-    this.copiedId = null;
-  }
-
   async connectedCallback() {
     super.connectedCallback();
     await this.refresh();
@@ -64,13 +57,13 @@ export class RetroBoardList extends LitElement {
   }
 
   render() {
-    if (this.loading) {
+    if (this.loading !== false) {
       return html`<div class="empty-state" style="animation: pulse 1.5s ease infinite">Loading boards...</div>`;
     }
 
     return html`
       <div class="board-grid">
-        ${this.boards.map(
+        ${(this.boards || []).map(
           (board) => html`
             <div class="board-card glass">
               <h3>${board.name}</h3>
@@ -95,7 +88,7 @@ export class RetroBoardList extends LitElement {
           New Board
         </button>
       </div>
-      ${this.boards.length === 0 && !this.loading
+      ${(this.boards || []).length === 0 && this.loading === false
         ? html`<div class="empty-state"><h3>No boards yet</h3><p>Create your first retrospective board to get started.</p></div>`
         : null}
     `;

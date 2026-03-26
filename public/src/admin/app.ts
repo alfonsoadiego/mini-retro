@@ -18,14 +18,6 @@ export class RetroAdminApp extends LitElement {
 
   createRenderRoot() { return this; }
 
-  constructor() {
-    super();
-    this.user = null;
-    this.loading = true;
-    this.showCreateDialog = false;
-    this.authError = "";
-  }
-
   async connectedCallback() {
     super.connectedCallback();
     this.user = await getCurrentUser();
@@ -37,7 +29,7 @@ export class RetroAdminApp extends LitElement {
   }
 
   render() {
-    if (this.loading) {
+    if (this.loading !== false) {
       return html`
         <div class="login-screen">
           <div class="login-card glass">

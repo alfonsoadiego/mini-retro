@@ -18,14 +18,6 @@ export class RetroColumn extends LitElement {
 
   createRenderRoot() { return this; }
 
-  constructor() {
-    super();
-    this.currentUserSub = "";
-    this.newCardText = "";
-    this.editingCardId = null;
-    this.editText = "";
-  }
-
   private _send(detail: Record<string, unknown>) {
     this.dispatchEvent(
       new CustomEvent("send-message", { detail, bubbles: true, composed: true })
@@ -41,7 +33,7 @@ export class RetroColumn extends LitElement {
   }
 
   private _addCard() {
-    const content = this.newCardText.trim();
+    const content = (this.newCardText || "").trim();
     if (!content) return;
     this._send({ type: "card:add", columnId: this.column.id, content });
     this.newCardText = "";
@@ -53,7 +45,7 @@ export class RetroColumn extends LitElement {
   }
 
   private _saveEdit() {
-    if (this.editingCardId && this.editText.trim()) {
+    if (this.editingCardId && (this.editText || "").trim()) {
       this._send({
         type: "card:update",
         cardId: this.editingCardId,
@@ -78,6 +70,7 @@ export class RetroColumn extends LitElement {
 
   render() {
     const col = this.column;
+    if (!col) return html``;
 
     return html`
       <div class="retro-column" style="--col-accent: ${col.color}">
@@ -95,7 +88,7 @@ export class RetroColumn extends LitElement {
             this.editingCardId === card.id
               ? html`
                   <div class="retro-card">
-                    <textarea class="edit-card-textarea" .value=${this.editText}
+                    <textarea class="edit-card-textarea" .value=${this.editText || ""}
                       @input=${(e: InputEvent) => (this.editText = (e.target as HTMLTextAreaElement).value)}
                       @keydown=${(e: KeyboardEvent) => {
                         if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) this._saveEdit();
@@ -128,11 +121,11 @@ export class RetroColumn extends LitElement {
 
         <div class="add-card-form">
           <textarea class="add-card-textarea" placeholder="Add a card..."
-            .value=${this.newCardText}
+            .value=${this.newCardText || ""}
             @input=${(e: InputEvent) => (this.newCardText = (e.target as HTMLTextAreaElement).value)}
             @keydown=${(e: KeyboardEvent) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) this._addCard(); }}
           ></textarea>
-          ${this.newCardText.trim()
+          ${(this.newCardText || "").trim()
             ? html`<div class="add-card-actions">
                 <button class="btn btn-primary" @click=${this._addCard}>Add card</button>
               </div>`
