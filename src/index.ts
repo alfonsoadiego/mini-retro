@@ -14,6 +14,9 @@ initSchema();
 
 const app = new Hono();
 
+// Health check (no auth)
+app.get("/health", (c) => c.json({ ok: true }));
+
 // Auth routes (OIDC)
 app.route("/auth", authRoutes);
 
