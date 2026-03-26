@@ -32,7 +32,14 @@ app.get("/board/:id", async (c) => {
   });
 });
 
-// Static files
+// Static files - no cache for JS/CSS to avoid stale deploys behind CDN
+app.use("/*", async (c, next) => {
+  await next();
+  const path = c.req.path;
+  if (path.endsWith(".js") || path.endsWith(".css")) {
+    c.header("Cache-Control", "no-cache, must-revalidate");
+  }
+});
 app.use("/*", serveStatic({ root: "./public" }));
 
 console.log(`Mini Retro running on http://localhost:${config.port}`);
