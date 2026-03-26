@@ -3,6 +3,7 @@
     // Environment setup & latest features
     "lib": ["ESNext", "DOM"],
     "target": "ES2022",
+    "useDefineForClassFields": false,
     "experimentalDecorators": true,
     "module": "Preserve",
     "moduleDetection": "force",
