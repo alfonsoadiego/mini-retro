@@ -138,8 +138,9 @@ export class RetroColumn extends LitElement {
         </div>
 
         <div class="column-cards">
-          ${col.cards.map((card) =>
-            this.editingCardId === card.id
+          ${col.cards.map((card) => {
+            console.log("RENDER CARD:", card.id, "editing:", this.editingCardId, "reactions:", card.reactions);
+            return this.editingCardId === card.id
               ? html`
                   <div class="retro-card">
                     <textarea class="edit-card-textarea" .value=${this.editText || ""}
@@ -156,7 +157,9 @@ export class RetroColumn extends LitElement {
               : html`
                   <div class="retro-card">
                     <div class="card-content">${card.content}</div>
-                    ${this._renderReactions(card)}
+                    <div style="margin-top:6px;padding:4px;border:2px solid lime;display:flex;gap:4px;align-items:center">
+                      ${this._renderReactions(card)}
+                    </div>
                     <div class="card-footer">
                       <span class="card-author">
                         <span class="card-author-dot"></span>
@@ -170,8 +173,8 @@ export class RetroColumn extends LitElement {
                           : null}
                       </div>
                     </div>
-                  </div>`
-          )}
+                  </div>`;
+          })}
         </div>
 
         <div class="add-card-form">
