@@ -1,6 +1,8 @@
 import { LitElement, html } from "lit";
 import type { Column, Card } from "../store.ts";
 
+const EMOJIS = ["👍", "❤️", "🔥", "🎯", "💡", "👀"];
+
 export class RetroColumn extends LitElement {
   static properties = {
     column: { type: Object },
@@ -8,6 +10,7 @@ export class RetroColumn extends LitElement {
     newCardText: { state: true },
     editingCardId: { state: true },
     editText: { state: true },
+    pickerCardId: { state: true },
   };
 
   declare column: Column & { cards: Card[] };
@@ -15,6 +18,7 @@ export class RetroColumn extends LitElement {
   declare newCardText: string;
   declare editingCardId: string | null;
   declare editText: string;
+  declare pickerCardId: string | null;
 
   createRenderRoot() { return this; }
 
@@ -63,9 +67,57 @@ export class RetroColumn extends LitElement {
     this._send({ type: "card:delete", cardId });
   }
 
+  private _react(cardId: string, emoji: string) {
+    this._send({ type: "card:react", cardId, emoji });
+    this.pickerCardId = null;
+  }
+
+  private _togglePicker(cardId: string) {
+    this.pickerCardId = this.pickerCardId === cardId ? null : cardId;
+  }
+
   private _recolor(e: Event) {
     const color = (e.target as HTMLInputElement).value;
     this._send({ type: "column:recolor", columnId: this.column.id, color });
+  }
+
+  private _renderReactions(card: Card) {
+    const reactions = card.reactions || [];
+    // Group by emoji: { emoji: { count, users, myVote } }
+    const groups = new Map<string, { count: number; users: string[]; myVote: boolean }>();
+    for (const r of reactions) {
+      const g = groups.get(r.emoji) || { count: 0, users: [], myVote: false };
+      g.count++;
+      g.users.push(r.user_name);
+      if (r.user_id === this.currentUserSub) g.myVote = true;
+      groups.set(r.emoji, g);
+    }
+
+    return html`
+      <div class="card-reactions">
+        ${Array.from(groups.entries()).map(
+          ([emoji, g]) => html`
+            <button
+              class="reaction-chip ${g.myVote ? "my-vote" : ""}"
+              title="${g.users.join(", ")}"
+              @click=${() => this._react(card.id, emoji)}
+            >${emoji} ${g.count}</button>
+          `
+        )}
+        <div class="reaction-add-wrapper">
+          <button class="reaction-add-btn" @click=${() => this._togglePicker(card.id)}>+</button>
+          ${this.pickerCardId === card.id
+            ? html`
+                <div class="reaction-picker">
+                  ${EMOJIS.map(
+                    (e) => html`<button class="reaction-picker-btn" @click=${() => this._react(card.id, e)}>${e}</button>`
+                  )}
+                </div>
+              `
+            : null}
+        </div>
+      </div>
+    `;
   }
 
   render() {
@@ -102,6 +154,7 @@ export class RetroColumn extends LitElement {
               : html`
                   <div class="retro-card">
                     <div class="card-content">${card.content}</div>
+                    ${this._renderReactions(card)}
                     <div class="card-footer">
                       <span class="card-author">
                         <span class="card-author-dot"></span>

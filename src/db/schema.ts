@@ -45,7 +45,19 @@ export function initSchema() {
     )
   `);
 
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS reactions (
+      id        TEXT PRIMARY KEY,
+      card_id   TEXT NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+      user_id   TEXT NOT NULL,
+      user_name TEXT NOT NULL,
+      emoji     TEXT NOT NULL,
+      UNIQUE(card_id, user_id, emoji)
+    )
+  `);
+
   db.exec("CREATE INDEX IF NOT EXISTS idx_cards_column ON cards(column_id)");
   db.exec("CREATE INDEX IF NOT EXISTS idx_columns_board ON columns(board_id)");
   db.exec("CREATE INDEX IF NOT EXISTS idx_cards_board ON cards(board_id)");
+  db.exec("CREATE INDEX IF NOT EXISTS idx_reactions_card ON reactions(card_id)");
 }

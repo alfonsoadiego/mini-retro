@@ -11,7 +11,7 @@ import {
   type BoardWithColumns,
 } from "../../src/models/board.ts";
 import { addColumn, renameColumn, deleteColumn, getColumns } from "../../src/models/column.ts";
-import { addCard, updateCard, deleteCard, moveCard, getCard } from "../../src/models/card.ts";
+import { addCard, updateCard, deleteCard, moveCard, getCard, toggleReaction, getReactions } from "../../src/models/card.ts";
 
 beforeEach(() => {
   setupTestDb();
@@ -305,5 +305,71 @@ describe("Card model integration", () => {
     expect(full.columns[1]!.cards.length).toBe(1);
     expect(full.columns[0]!.cards[0]!.author_name).toBe("A");
     expect(full.columns[0]!.cards[1]!.author_name).toBe("B");
+  });
+});
+
+describe("Reactions integration", () => {
+  let boardId: string;
+  let colId: string;
+  let cardId: string;
+
+  beforeEach(() => {
+    const board = createBoard("Test", "user-1");
+    boardId = board.id;
+    colId = getColumns(boardId)[0]!.id;
+    const card = addCard(boardId, colId, "u1", "Alice", "React to me");
+    cardId = card!.id;
+  });
+
+  it("should add a reaction", () => {
+    const reactions = toggleReaction(cardId, "u1", "Alice", "👍");
+    expect(reactions).not.toBeNull();
+    expect(reactions!.length).toBe(1);
+    expect(reactions![0]!.emoji).toBe("👍");
+    expect(reactions![0]!.user_name).toBe("Alice");
+  });
+
+  it("should toggle off a reaction (remove on second click)", () => {
+    toggleReaction(cardId, "u1", "Alice", "👍");
+    const reactions = toggleReaction(cardId, "u1", "Alice", "👍");
+    expect(reactions!.length).toBe(0);
+  });
+
+  it("should allow multiple emojis from same user", () => {
+    toggleReaction(cardId, "u1", "Alice", "👍");
+    toggleReaction(cardId, "u1", "Alice", "🔥");
+    const reactions = getReactions(cardId);
+    expect(reactions.length).toBe(2);
+  });
+
+  it("should allow same emoji from different users", () => {
+    toggleReaction(cardId, "u1", "Alice", "👍");
+    toggleReaction(cardId, "u2", "Bob", "👍");
+    const reactions = getReactions(cardId);
+    expect(reactions.length).toBe(2);
+    expect(reactions.filter((r) => r.emoji === "👍").length).toBe(2);
+  });
+
+  it("should reject invalid emoji", () => {
+    const result = toggleReaction(cardId, "u1", "Alice", "💀");
+    expect(result).toBeNull();
+  });
+
+  it("should include reactions in getBoardFull", () => {
+    toggleReaction(cardId, "u1", "Alice", "👍");
+    toggleReaction(cardId, "u2", "Bob", "❤️");
+
+    const full = getBoardFull(boardId)!;
+    const card = full.columns[0]!.cards[0]!;
+    expect(card.reactions.length).toBe(2);
+  });
+
+  it("should cascade delete reactions when card is deleted", () => {
+    toggleReaction(cardId, "u1", "Alice", "👍");
+    toggleReaction(cardId, "u2", "Bob", "🔥");
+    expect(getReactions(cardId).length).toBe(2);
+
+    deleteCard(cardId);
+    expect(getReactions(cardId).length).toBe(0);
   });
 });

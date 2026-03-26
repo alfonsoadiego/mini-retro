@@ -1,5 +1,7 @@
 import { getDb } from "../db/connection.ts";
-import type { Card } from "./board.ts";
+import type { Card, Reaction } from "./board.ts";
+
+const VALID_EMOJIS = new Set(["👍", "❤️", "🔥", "🎯", "💡", "👀"]);
 
 const MAX_CONTENT_LENGTH = 1000;
 
@@ -61,4 +63,37 @@ export function getCard(id: string): Card | null {
   return getDb()
     .query<Card, [string]>("SELECT * FROM cards WHERE id = ?")
     .get(id);
+}
+
+export function toggleReaction(
+  cardId: string,
+  userId: string,
+  userName: string,
+  emoji: string
+): Reaction[] | null {
+  if (!VALID_EMOJIS.has(emoji)) return null;
+
+  const db = getDb();
+  const existing = db
+    .query<Reaction, [string, string, string]>(
+      "SELECT * FROM reactions WHERE card_id = ? AND user_id = ? AND emoji = ?"
+    )
+    .get(cardId, userId, emoji);
+
+  if (existing) {
+    db.run("DELETE FROM reactions WHERE id = ?", [existing.id]);
+  } else {
+    db.run(
+      "INSERT INTO reactions (id, card_id, user_id, user_name, emoji) VALUES (?, ?, ?, ?, ?)",
+      [crypto.randomUUID(), cardId, userId, userName, emoji]
+    );
+  }
+
+  return getReactions(cardId);
+}
+
+export function getReactions(cardId: string): Reaction[] {
+  return getDb()
+    .query<Reaction, [string]>("SELECT * FROM reactions WHERE card_id = ?")
+    .all(cardId);
 }

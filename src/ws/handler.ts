@@ -2,7 +2,7 @@ import type { Context } from "hono";
 import type { ServerWebSocket } from "bun";
 import { verifySession } from "../auth/session.ts";
 import { getBoard, getBoardFull } from "../models/board.ts";
-import { addCard, updateCard, deleteCard, moveCard, getCard } from "../models/card.ts";
+import { addCard, updateCard, deleteCard, moveCard, getCard, toggleReaction } from "../models/card.ts";
 import { addColumn, renameColumn, recolorColumn, deleteColumn } from "../models/column.ts";
 import { parseClientMessage } from "./messages.ts";
 import {
@@ -195,6 +195,19 @@ export const wsHandler = {
             boardId,
             JSON.stringify({ type: "column:deleted", columnId: msg.columnId })
           );
+        }
+        break;
+      }
+
+      case "card:react": {
+        const reactions = toggleReaction(msg.cardId, user.sub, user.name, msg.emoji);
+        if (reactions) {
+          broadcastToAll(
+            boardId,
+            JSON.stringify({ type: "card:reacted", cardId: msg.cardId, reactions })
+          );
+        } else {
+          ws.send(JSON.stringify({ type: "error", message: "Invalid emoji" }));
         }
         break;
       }

@@ -6,6 +6,14 @@ export interface Column {
   position: number;
 }
 
+export interface Reaction {
+  id: string;
+  card_id: string;
+  user_id: string;
+  user_name: string;
+  emoji: string;
+}
+
 export interface Card {
   id: string;
   column_id: string;
@@ -15,6 +23,7 @@ export interface Card {
   content: string;
   position: number;
   created_at: string;
+  reactions: Reaction[];
 }
 
 export interface Participant {
@@ -200,6 +209,21 @@ class Store {
   deleteColumn(columnId: string) {
     if (!this.state.board) return;
     const columns = this.state.board.columns.filter((c) => c.id !== columnId);
+    this.state = {
+      ...this.state,
+      board: { ...this.state.board, columns },
+    };
+    this.notify();
+  }
+
+  updateReactions(cardId: string, reactions: Reaction[]) {
+    if (!this.state.board) return;
+    const columns = this.state.board.columns.map((col) => ({
+      ...col,
+      cards: col.cards.map((c) =>
+        c.id === cardId ? { ...c, reactions } : c
+      ),
+    }));
     this.state = {
       ...this.state,
       board: { ...this.state.board, columns },

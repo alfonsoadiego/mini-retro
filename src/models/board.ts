@@ -22,7 +22,7 @@ export interface Column {
 }
 
 export interface ColumnWithCards extends Column {
-  cards: Card[];
+  cards: CardWithReactions[];
 }
 
 export interface Card {
@@ -34,6 +34,18 @@ export interface Card {
   content: string;
   position: number;
   created_at: string;
+}
+
+export interface Reaction {
+  id: string;
+  card_id: string;
+  user_id: string;
+  user_name: string;
+  emoji: string;
+}
+
+export interface CardWithReactions extends Card {
+  reactions: Reaction[];
 }
 
 const DEFAULT_COLUMNS = [
@@ -105,10 +117,23 @@ export function getBoardFull(id: string): BoardWithColumns | null {
     )
     .all(id);
 
-  const cardsByColumn = new Map<string, Card[]>();
+  const reactions = db
+    .query<Reaction, [string]>(
+      "SELECT r.* FROM reactions r JOIN cards c ON r.card_id = c.id WHERE c.board_id = ?"
+    )
+    .all(id);
+
+  const reactionsByCard = new Map<string, Reaction[]>();
+  for (const r of reactions) {
+    const list = reactionsByCard.get(r.card_id) || [];
+    list.push(r);
+    reactionsByCard.set(r.card_id, list);
+  }
+
+  const cardsByColumn = new Map<string, CardWithReactions[]>();
   for (const card of cards) {
     const list = cardsByColumn.get(card.column_id) || [];
-    list.push(card);
+    list.push({ ...card, reactions: reactionsByCard.get(card.id) || [] });
     cardsByColumn.set(card.column_id, list);
   }
 

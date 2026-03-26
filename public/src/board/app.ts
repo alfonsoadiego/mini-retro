@@ -1,7 +1,7 @@
 import { LitElement, html } from "lit";
 import { getCurrentUser, redirectToLogin, getWsToken, type UserInfo } from "../shared/auth.ts";
 import { WsClient } from "./ws-client.ts";
-import { store, type BoardState, type BoardData, type Participant, type Card, type Column } from "./store.ts";
+import { store, type BoardState, type BoardData, type Participant, type Card, type Column, type Reaction } from "./store.ts";
 import "./components/participant-sidebar.ts";
 import "./components/retro-column.ts";
 import "./components/cursor-overlay.ts";
@@ -125,6 +125,10 @@ export class RetroBoardApp extends LitElement {
 
     this.ws.on("card:moved", (msg) => {
       store.moveCard(msg.card as Card);
+    });
+
+    this.ws.on("card:reacted", (msg) => {
+      store.updateReactions(msg.cardId as string, msg.reactions as Reaction[]);
     });
 
     this.ws.on("column:renamed", (msg) => {

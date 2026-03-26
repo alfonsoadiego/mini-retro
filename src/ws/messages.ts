@@ -8,7 +8,8 @@ export type ClientMessage =
   | { type: "column:add"; name: string }
   | { type: "column:delete"; columnId: string }
   | { type: "column:recolor"; columnId: string; color: string }
-  | { type: "cursor:move"; x: number; y: number };
+  | { type: "cursor:move"; x: number; y: number }
+  | { type: "card:react"; cardId: string; emoji: string };
 
 export function parseClientMessage(raw: string): ClientMessage | null {
   try {
@@ -70,6 +71,11 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       case "cursor:move":
         if (typeof msg.x !== "number" || typeof msg.y !== "number") return null;
         return { type: "cursor:move", x: msg.x, y: msg.y };
+
+      case "card:react":
+        if (typeof msg.cardId !== "string" || typeof msg.emoji !== "string")
+          return null;
+        return { type: "card:react", cardId: msg.cardId, emoji: msg.emoji };
 
       default:
         return null;

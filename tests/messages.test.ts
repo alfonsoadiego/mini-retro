@@ -231,6 +231,29 @@ describe("parseClientMessage", () => {
     });
   });
 
+  describe("card:react", () => {
+    it("should parse valid card:react", () => {
+      const msg = parseClientMessage(JSON.stringify({ type: "card:react", cardId: "c1", emoji: "👍" }));
+      expect(msg).toEqual({ type: "card:react", cardId: "c1", emoji: "👍" });
+    });
+
+    it("should reject missing cardId", () => {
+      expect(parseClientMessage(JSON.stringify({ type: "card:react", emoji: "👍" }))).toBeNull();
+    });
+
+    it("should reject missing emoji", () => {
+      expect(parseClientMessage(JSON.stringify({ type: "card:react", cardId: "c1" }))).toBeNull();
+    });
+
+    it("should reject non-string cardId", () => {
+      expect(parseClientMessage(JSON.stringify({ type: "card:react", cardId: 42, emoji: "👍" }))).toBeNull();
+    });
+
+    it("should reject non-string emoji", () => {
+      expect(parseClientMessage(JSON.stringify({ type: "card:react", cardId: "c1", emoji: 42 }))).toBeNull();
+    });
+  });
+
   describe("cursor:move", () => {
     it("should parse valid cursor:move", () => {
       const msg = parseClientMessage(JSON.stringify({ type: "cursor:move", x: 50.5, y: 30.2 }));
