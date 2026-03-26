@@ -9,7 +9,8 @@ export type ClientMessage =
   | { type: "column:delete"; columnId: string }
   | { type: "column:recolor"; columnId: string; color: string }
   | { type: "cursor:move"; x: number; y: number }
-  | { type: "card:react"; cardId: string; emoji: string };
+  | { type: "card:react"; cardId: string; emoji: string }
+  | { type: "board:lock"; locked: boolean };
 
 export function parseClientMessage(raw: string): ClientMessage | null {
   try {
@@ -76,6 +77,10 @@ export function parseClientMessage(raw: string): ClientMessage | null {
         if (typeof msg.cardId !== "string" || typeof msg.emoji !== "string")
           return null;
         return { type: "card:react", cardId: msg.cardId, emoji: msg.emoji };
+
+      case "board:lock":
+        if (typeof msg.locked !== "boolean") return null;
+        return { type: "board:lock", locked: msg.locked };
 
       default:
         return null;

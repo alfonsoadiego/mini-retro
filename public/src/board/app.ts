@@ -84,8 +84,14 @@ export class RetroBoardApp extends LitElement {
     };
 
     this.ws.on("board:state", (msg) => {
-      store.setBoardState(msg.board as unknown as BoardData);
+      const board = msg.board as any;
+      store.setBoardState(board as BoardData);
+      store.setLocked(board.is_active === 0);
       this.loading = false;
+    });
+
+    this.ws.on("board:locked", (msg) => {
+      store.setLocked(msg.locked as boolean);
     });
 
     this.ws.on("participants:list", (msg) => {
@@ -195,11 +201,14 @@ export class RetroBoardApp extends LitElement {
       `;
     }
 
-    const { board, participants, cursors, connectionStatus } = this.boardState || {};
+    const { board, participants, cursors, locked, connectionStatus } = this.boardState || {};
     if (!board) return html`<div class="loading">Loading board...</div>`;
 
+    const isAdmin = this.user?.roles?.includes("retro-admin") || false;
+    const boardId = window.location.pathname.split("/board/")[1];
+
     return html`
-      <div class="board-layout">
+      <div class="board-layout ${locked ? "board-locked" : ""}">
         <retro-participant-sidebar
           .boardName=${board.name}
           .participants=${participants}
@@ -211,17 +220,33 @@ export class RetroBoardApp extends LitElement {
           @mousemove=${this._handleMouseMove}
           @mouseleave=${this._handleMouseLeave}
         >
+          ${locked ? html`<div class="locked-banner">Board locked — read only</div>` : null}
+
+          <div class="board-toolbar">
+            ${isAdmin ? html`
+              <button class="btn ${locked ? "btn-primary" : "btn-ghost"}" style="font-size:0.75rem;padding:6px 12px"
+                @click=${() => this._sendMessage({ type: "board:lock", locked: !locked })}>
+                ${locked ? "Unlock" : "Lock board"}
+              </button>
+            ` : null}
+            <a class="btn btn-ghost" style="font-size:0.75rem;padding:6px 12px;text-decoration:none"
+              href="/api/boards/${boardId}/export" target="_blank">
+              Export .md
+            </a>
+          </div>
+
           <retro-cursor-overlay .cursors=${cursors}></retro-cursor-overlay>
           ${board.columns.map(
             (col) => html`
               <retro-column
                 .column=${col}
                 .currentUserSub=${this.user?.sub || ""}
+                .locked=${locked || false}
                 @send-message=${(e: CustomEvent) => this._sendMessage(e.detail)}
               ></retro-column>
             `
           )}
-          ${board.columns.length < 5
+          ${!locked && board.columns.length < 5
             ? html`<button class="add-column-btn" @click=${() => {
                 const name = prompt("Column name:");
                 if (name?.trim()) this._sendMessage({ type: "column:add", name: name.trim() });

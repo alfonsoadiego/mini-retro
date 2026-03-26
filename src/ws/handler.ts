@@ -1,7 +1,7 @@
 import type { Context } from "hono";
 import type { ServerWebSocket } from "bun";
 import { verifySession } from "../auth/session.ts";
-import { getBoard, getBoardFull } from "../models/board.ts";
+import { getBoard, getBoardFull, updateBoard } from "../models/board.ts";
 import { addCard, updateCard, deleteCard, moveCard, getCard, toggleReaction } from "../models/card.ts";
 import { addColumn, renameColumn, recolorColumn, deleteColumn } from "../models/column.ts";
 import { parseClientMessage } from "./messages.ts";
@@ -89,6 +89,15 @@ export const wsHandler = {
     }
 
     const { boardId, user } = ws.data;
+
+    // Block mutations on locked boards (allow cursor:move and board:lock/unlock)
+    if (msg.type !== "cursor:move" && msg.type !== "board:lock") {
+      const board = getBoard(boardId);
+      if (board && !board.is_active) {
+        ws.send(JSON.stringify({ type: "error", message: "Board is locked" }));
+        return;
+      }
+    }
 
     switch (msg.type) {
       case "card:add": {
@@ -194,6 +203,21 @@ export const wsHandler = {
           broadcastToAll(
             boardId,
             JSON.stringify({ type: "column:deleted", columnId: msg.columnId })
+          );
+        }
+        break;
+      }
+
+      case "board:lock": {
+        if (!user.roles.includes(config.adminRole)) {
+          ws.send(JSON.stringify({ type: "error", message: "Admin required" }));
+          break;
+        }
+        const updated = updateBoard(boardId, { is_active: msg.locked ? 0 : 1 });
+        if (updated) {
+          broadcastToAll(
+            boardId,
+            JSON.stringify({ type: "board:locked", locked: msg.locked })
           );
         }
         break;

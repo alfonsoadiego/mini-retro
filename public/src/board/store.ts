@@ -50,6 +50,7 @@ export interface BoardState {
   board: BoardData | null;
   participants: Participant[];
   cursors: Map<string, CursorInfo>;
+  locked: boolean;
   connectionStatus: "connected" | "connecting" | "disconnected";
 }
 
@@ -60,6 +61,7 @@ class Store {
     board: null,
     participants: [],
     cursors: new Map(),
+    locked: false,
     connectionStatus: "disconnected",
   };
 
@@ -228,6 +230,11 @@ class Store {
       ...this.state,
       board: { ...this.state.board, columns },
     };
+    this.notify();
+  }
+
+  setLocked(locked: boolean) {
+    this.state = { ...this.state, locked };
     this.notify();
   }
 

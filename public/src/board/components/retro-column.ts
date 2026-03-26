@@ -7,6 +7,7 @@ export class RetroColumn extends LitElement {
   static properties = {
     column: { type: Object },
     currentUserSub: { type: String },
+    locked: { type: Boolean },
     newCardText: { state: true },
     editingCardId: { state: true },
     editText: { state: true },
@@ -15,6 +16,7 @@ export class RetroColumn extends LitElement {
 
   declare column: Column & { cards: Card[] };
   declare currentUserSub: string;
+  declare locked: boolean;
   declare newCardText: string;
   declare editingCardId: string | null;
   declare editText: string;
@@ -129,11 +131,13 @@ export class RetroColumn extends LitElement {
     return html`
       <div class="retro-column" style="--col-accent: ${col.color}">
         <div class="column-header">
-          <input type="color" class="column-color-picker" .value=${col.color}
-            @change=${this._recolor} title="Change column color" />
-          <input class="column-title" .value=${col.name}
-            @blur=${this._renameColumn}
-            @keydown=${(e: KeyboardEvent) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
+          ${!this.locked ? html`<input type="color" class="column-color-picker" .value=${col.color}
+            @change=${this._recolor} title="Change column color" />` : null}
+          ${this.locked
+            ? html`<span class="column-title" style="padding:2px 6px">${col.name}</span>`
+            : html`<input class="column-title" .value=${col.name}
+                @blur=${this._renameColumn}
+                @keydown=${(e: KeyboardEvent) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />`}
           <span class="column-card-count">${col.cards.length}</span>
         </div>
 
@@ -163,7 +167,7 @@ export class RetroColumn extends LitElement {
                         ${card.author_name}
                       </span>
                       <div class="card-actions">
-                        ${card.author_id === this.currentUserSub
+                        ${!this.locked && card.author_id === this.currentUserSub
                           ? html`
                               <button class="card-action-btn" title="Edit" @click=${() => this._startEdit(card)}>&#9998;</button>
                               <button class="card-action-btn delete" title="Delete" @click=${() => this._deleteCard(card.id)}>&#10005;</button>`
@@ -174,18 +178,20 @@ export class RetroColumn extends LitElement {
           )}
         </div>
 
-        <div class="add-card-form">
-          <textarea class="add-card-textarea" placeholder="Add a card..."
-            .value=${this.newCardText || ""}
-            @input=${(e: InputEvent) => (this.newCardText = (e.target as HTMLTextAreaElement).value)}
-            @keydown=${(e: KeyboardEvent) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) this._addCard(); }}
-          ></textarea>
-          ${(this.newCardText || "").trim()
-            ? html`<div class="add-card-actions">
-                <button class="btn btn-primary" @click=${this._addCard}>Add card</button>
-              </div>`
-            : null}
-        </div>
+        ${!this.locked ? html`
+          <div class="add-card-form">
+            <textarea class="add-card-textarea" placeholder="Add a card..."
+              .value=${this.newCardText || ""}
+              @input=${(e: InputEvent) => (this.newCardText = (e.target as HTMLTextAreaElement).value)}
+              @keydown=${(e: KeyboardEvent) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) this._addCard(); }}
+            ></textarea>
+            ${(this.newCardText || "").trim()
+              ? html`<div class="add-card-actions">
+                  <button class="btn btn-primary" @click=${this._addCard}>Add card</button>
+                </div>`
+              : null}
+          </div>
+        ` : null}
       </div>
     `;
   }

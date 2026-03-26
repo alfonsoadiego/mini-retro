@@ -135,6 +135,36 @@
   position: relative;
 }
 
+/* Locked state */
+.board-locked .retro-column {
+  opacity: 0.85;
+}
+
+.locked-banner {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 20px;
+  background: rgba(251, 191, 36, 0.15);
+  border: 1px solid rgba(251, 191, 36, 0.3);
+  color: var(--accent-amber);
+  font-size: 0.8rem;
+  font-weight: 500;
+  border-radius: 999px;
+  z-index: 40;
+  pointer-events: none;
+}
+
+.board-toolbar {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  gap: 6px;
+  z-index: 40;
+}
+
 /* Remote cursors */
 .cursor-overlay {
   position: absolute;
