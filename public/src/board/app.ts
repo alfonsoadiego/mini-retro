@@ -5,6 +5,7 @@ import { store, type BoardState, type BoardData, type Participant, type Card, ty
 import "./components/participant-sidebar.ts";
 import "./components/retro-column.ts";
 import "./components/cursor-overlay.ts";
+import { playCardAdded, playReaction, playJoined, playLeft } from "./sounds.ts";
 
 export class RetroBoardApp extends LitElement {
   static properties = {
@@ -100,12 +101,14 @@ export class RetroBoardApp extends LitElement {
 
     this.ws.on("participant:joined", (msg) => {
       store.addParticipant(msg.participant as Participant);
+      playJoined();
     });
 
     this.ws.on("participant:left", (msg) => {
       const pid = msg.participantId as string;
       store.removeParticipant(pid);
       store.removeCursor(pid);
+      playLeft();
     });
 
     this.ws.on("cursor:moved", (msg) => {
@@ -119,6 +122,7 @@ export class RetroBoardApp extends LitElement {
 
     this.ws.on("card:added", (msg) => {
       store.addCard(msg.card as Card);
+      playCardAdded();
     });
 
     this.ws.on("card:updated", (msg) => {
@@ -135,6 +139,7 @@ export class RetroBoardApp extends LitElement {
 
     this.ws.on("card:reacted", (msg) => {
       store.updateReactions(msg.cardId as string, msg.reactions as Reaction[]);
+      playReaction();
     });
 
     this.ws.on("column:renamed", (msg) => {

@@ -78,6 +78,48 @@ export class RetroColumn extends LitElement {
     this.pickerCardId = this.pickerCardId === cardId ? null : cardId;
   }
 
+  private _onDragStart(e: DragEvent, cardId: string) {
+    e.dataTransfer!.setData("text/plain", cardId);
+    e.dataTransfer!.effectAllowed = "move";
+    (e.target as HTMLElement).classList.add("dragging");
+  }
+
+  private _onDragEnd(e: DragEvent) {
+    (e.target as HTMLElement).classList.remove("dragging");
+  }
+
+  private _onDragOver(e: DragEvent) {
+    e.preventDefault();
+    e.dataTransfer!.dropEffect = "move";
+    const cardsEl = (e.currentTarget as HTMLElement);
+    cardsEl.classList.add("drag-over");
+  }
+
+  private _onDragLeave(e: DragEvent) {
+    (e.currentTarget as HTMLElement).classList.remove("drag-over");
+  }
+
+  private _onDrop(e: DragEvent) {
+    e.preventDefault();
+    (e.currentTarget as HTMLElement).classList.remove("drag-over");
+    const cardId = e.dataTransfer!.getData("text/plain");
+    if (!cardId) return;
+
+    // Calculate drop position based on mouse Y relative to existing cards
+    const cardsEl = e.currentTarget as HTMLElement;
+    const cardEls = Array.from(cardsEl.querySelectorAll(".retro-card"));
+    let position = cardEls.length;
+    for (let i = 0; i < cardEls.length; i++) {
+      const rect = cardEls[i]!.getBoundingClientRect();
+      if (e.clientY < rect.top + rect.height / 2) {
+        position = i;
+        break;
+      }
+    }
+
+    this._send({ type: "card:move", cardId, toColumnId: this.column.id, position });
+  }
+
   private _recolor(e: Event) {
     const color = (e.target as HTMLInputElement).value;
     this._send({ type: "column:recolor", columnId: this.column.id, color });
@@ -141,7 +183,11 @@ export class RetroColumn extends LitElement {
           <span class="column-card-count">${col.cards.length}</span>
         </div>
 
-        <div class="column-cards">
+        <div class="column-cards"
+          @dragover=${!this.locked ? this._onDragOver : null}
+          @dragleave=${!this.locked ? this._onDragLeave : null}
+          @drop=${!this.locked ? this._onDrop : null}
+        >
           ${col.cards.map((card) =>
             this.editingCardId === card.id
               ? html`
@@ -158,7 +204,11 @@ export class RetroColumn extends LitElement {
                     </div>
                   </div>`
               : html`
-                  <div class="retro-card">
+                  <div class="retro-card"
+                    draggable=${!this.locked ? "true" : "false"}
+                    @dragstart=${!this.locked ? (e: DragEvent) => this._onDragStart(e, card.id) : null}
+                    @dragend=${!this.locked ? this._onDragEnd : null}
+                  >
                     <div class="card-content">${card.content}</div>
                     ${this._renderReactions(card)}
                     <div class="card-footer">
