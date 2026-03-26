@@ -204,43 +204,6 @@
   box-shadow: 0 1px 4px rgba(0,0,0,0.2);
 }
 
-/* High five */
-.high-five-burst {
-  position: absolute;
-  pointer-events: none;
-  z-index: 52;
-  transform: translate(-50%, -50%);
-  animation: highFivePop 1.5s ease forwards;
-}
-
-.high-five-emoji {
-  font-size: 2.5rem;
-  display: block;
-  filter: drop-shadow(0 2px 8px rgba(0,0,0,0.3));
-}
-
-@keyframes highFivePop {
-  0% {
-    opacity: 0;
-    transform: translate(-50%, -50%) scale(0.3);
-  }
-  15% {
-    opacity: 1;
-    transform: translate(-50%, -50%) scale(1.3);
-  }
-  30% {
-    transform: translate(-50%, -50%) scale(1);
-  }
-  70% {
-    opacity: 1;
-    transform: translate(-50%, -50%) scale(1) translateY(0);
-  }
-  100% {
-    opacity: 0;
-    transform: translate(-50%, -50%) scale(0.8) translateY(-30px);
-  }
-}
-
 /* Columns */
 .retro-column {
   min-width: 300px;

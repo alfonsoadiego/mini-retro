@@ -42,9 +42,6 @@ export class RetroBoardApp extends LitElement {
     this.lastCursorY = y;
     this.lastCursorSend = now;
     this.ws?.send({ type: "cursor:move", x, y });
-    // Update overlay for high-five detection
-    const overlay = this.querySelector("retro-cursor-overlay") as any;
-    if (overlay) { overlay.myX = x; overlay.myY = y; }
   };
 
   private _handleMouseLeave = () => {
@@ -238,7 +235,7 @@ export class RetroBoardApp extends LitElement {
             </a>
           </div>
 
-          <retro-cursor-overlay .cursors=${cursors} .myX=${this.lastCursorX} .myY=${this.lastCursorY}></retro-cursor-overlay>
+          <retro-cursor-overlay .cursors=${cursors}></retro-cursor-overlay>
           ${board.columns.map(
             (col) => html`
               <retro-column
