@@ -96,7 +96,7 @@ export function listBoards(): Board[] {
 
 export function getBoard(id: string): Board | null {
   return getDb()
-    .query<Board, [string]>("SELECT * FROM boards WHERE id = ? AND is_active = 1")
+    .query<Board, [string]>("SELECT * FROM boards WHERE id = ?")
     .get(id);
 }
 

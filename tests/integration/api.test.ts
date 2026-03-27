@@ -327,16 +327,16 @@ describe("Board API integration", () => {
     expect((board.columns as unknown[]).length).toBe(3);
   });
 
-  it("should not return inactive boards", async () => {
+  it("should return locked boards (read-only)", async () => {
     const app = createTestApp();
     const adminToken = await makeAdminToken();
     const userToken = await makeUserToken();
 
-    // Create and deactivate
+    // Create and lock
     const createRes = await app.request("/api/admin/boards", {
       method: "POST",
       headers: { ...withCookie(adminToken), "Content-Type": "application/json" },
-      body: JSON.stringify({ name: "Hidden" }),
+      body: JSON.stringify({ name: "Locked" }),
     });
     const created = (await createRes.json()) as Board;
 
@@ -346,11 +346,13 @@ describe("Board API integration", () => {
       body: JSON.stringify({ is_active: 0 }),
     });
 
-    // User should get 404
+    // User should still see it (locked, not deleted)
     const res = await app.request(`/api/boards/${created.id}`, {
       headers: withCookie(userToken),
     });
 
-    expect(res.status).toBe(404);
+    expect(res.status).toBe(200);
+    const board = (await res.json()) as Record<string, unknown>;
+    expect(board.is_active).toBe(0);
   });
 });

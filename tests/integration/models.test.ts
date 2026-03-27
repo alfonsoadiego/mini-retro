@@ -63,12 +63,14 @@ describe("Board model integration", () => {
     expect(names).toEqual(["First", "Second", "Third"]);
   });
 
-  it("should get board by id (only active)", () => {
+  it("should get board by id even when locked", () => {
     const board = createBoard("Active", "user-1");
     expect(getBoard(board.id)).not.toBeNull();
 
     updateBoard(board.id, { is_active: 0 });
-    expect(getBoard(board.id)).toBeNull();
+    const locked = getBoard(board.id);
+    expect(locked).not.toBeNull();
+    expect(locked!.is_active).toBe(0);
   });
 
   it("should return null for non-existent board", () => {
