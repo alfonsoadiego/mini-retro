@@ -297,8 +297,101 @@ describe("parseClientMessage", () => {
       expect(parseClientMessage(JSON.stringify({ type: "board:reveal" }))).toBeNull();
     });
 
-    it("should reject non-boolean revealed", () => {
+    it("should reject numeric revealed (1)", () => {
       expect(parseClientMessage(JSON.stringify({ type: "board:reveal", revealed: 1 }))).toBeNull();
+    });
+
+    it("should reject numeric revealed (0)", () => {
+      expect(parseClientMessage(JSON.stringify({ type: "board:reveal", revealed: 0 }))).toBeNull();
+    });
+
+    it("should reject string revealed (\"true\")", () => {
+      expect(parseClientMessage(JSON.stringify({ type: "board:reveal", revealed: "true" }))).toBeNull();
+    });
+
+    it("should reject null revealed", () => {
+      expect(parseClientMessage(JSON.stringify({ type: "board:reveal", revealed: null }))).toBeNull();
+    });
+  });
+
+  describe("board:lock edge cases", () => {
+    it("should reject string locked", () => {
+      expect(parseClientMessage(JSON.stringify({ type: "board:lock", locked: "true" }))).toBeNull();
+    });
+
+    it("should reject numeric locked", () => {
+      expect(parseClientMessage(JSON.stringify({ type: "board:lock", locked: 1 }))).toBeNull();
+    });
+
+    it("should reject missing locked", () => {
+      expect(parseClientMessage(JSON.stringify({ type: "board:lock" }))).toBeNull();
+    });
+
+    it("should preserve false (not coerced to default)", () => {
+      const msg = parseClientMessage(JSON.stringify({ type: "board:lock", locked: false }));
+      expect(msg).toEqual({ type: "board:lock", locked: false });
+    });
+  });
+
+  describe("column:recolor", () => {
+    it("should parse valid column:recolor with lowercase hex", () => {
+      const msg = parseClientMessage(JSON.stringify({ type: "column:recolor", columnId: "c1", color: "#abcdef" }));
+      expect(msg).toEqual({ type: "column:recolor", columnId: "c1", color: "#abcdef" });
+    });
+
+    it("should parse valid column:recolor with uppercase hex", () => {
+      const msg = parseClientMessage(JSON.stringify({ type: "column:recolor", columnId: "c1", color: "#FFAA00" }));
+      expect(msg!.type).toBe("column:recolor");
+    });
+
+    it("should parse valid column:recolor with digits only", () => {
+      const msg = parseClientMessage(JSON.stringify({ type: "column:recolor", columnId: "c1", color: "#123456" }));
+      expect(msg).not.toBeNull();
+    });
+
+    it("should reject color without leading #", () => {
+      expect(parseClientMessage(JSON.stringify({ type: "column:recolor", columnId: "c1", color: "abcdef" }))).toBeNull();
+    });
+
+    it("should reject 3-digit shorthand hex", () => {
+      expect(parseClientMessage(JSON.stringify({ type: "column:recolor", columnId: "c1", color: "#abc" }))).toBeNull();
+    });
+
+    it("should reject 7-char hex", () => {
+      expect(parseClientMessage(JSON.stringify({ type: "column:recolor", columnId: "c1", color: "#abcdef0" }))).toBeNull();
+    });
+
+    it("should reject named color", () => {
+      expect(parseClientMessage(JSON.stringify({ type: "column:recolor", columnId: "c1", color: "red" }))).toBeNull();
+    });
+
+    it("should reject color with non-hex chars", () => {
+      expect(parseClientMessage(JSON.stringify({ type: "column:recolor", columnId: "c1", color: "#zzzzzz" }))).toBeNull();
+    });
+
+    it("should reject color with leading garbage before #", () => {
+      // anchors ^...$ in the regex must reject prefixed input
+      expect(parseClientMessage(JSON.stringify({ type: "column:recolor", columnId: "c1", color: "X#aabbcc" }))).toBeNull();
+    });
+
+    it("should reject color with trailing garbage after hex", () => {
+      expect(parseClientMessage(JSON.stringify({ type: "column:recolor", columnId: "c1", color: "#aabbccZ" }))).toBeNull();
+    });
+
+    it("should reject missing columnId", () => {
+      expect(parseClientMessage(JSON.stringify({ type: "column:recolor", color: "#aabbcc" }))).toBeNull();
+    });
+
+    it("should reject missing color", () => {
+      expect(parseClientMessage(JSON.stringify({ type: "column:recolor", columnId: "c1" }))).toBeNull();
+    });
+
+    it("should reject non-string columnId", () => {
+      expect(parseClientMessage(JSON.stringify({ type: "column:recolor", columnId: 42, color: "#aabbcc" }))).toBeNull();
+    });
+
+    it("should reject non-string color", () => {
+      expect(parseClientMessage(JSON.stringify({ type: "column:recolor", columnId: "c1", color: 0xff0000 }))).toBeNull();
     });
   });
 

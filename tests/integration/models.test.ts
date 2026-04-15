@@ -10,7 +10,7 @@ import {
   type Board,
   type BoardWithColumns,
 } from "../../src/models/board.ts";
-import { addColumn, renameColumn, deleteColumn, getColumns } from "../../src/models/column.ts";
+import { addColumn, renameColumn, recolorColumn, deleteColumn, getColumns } from "../../src/models/column.ts";
 import { addCard, updateCard, deleteCard, moveCard, getCard, toggleReaction, getReactions } from "../../src/models/card.ts";
 
 beforeEach(() => {
@@ -63,6 +63,23 @@ describe("Board model integration", () => {
     expect(names).toEqual(["First", "Second", "Third"]);
   });
 
+  it("should list boards in DESC creation order", async () => {
+    createBoard("Oldest", "user-1");
+    // SQLite default(datetime('now')) is second-resolution, force a tick
+    await new Promise((r) => setTimeout(r, 1100));
+    createBoard("Middle", "user-1");
+    await new Promise((r) => setTimeout(r, 1100));
+    createBoard("Newest", "user-1");
+
+    const boards = listBoards();
+    expect(boards[0]!.name).toBe("Newest");
+    expect(boards[boards.length - 1]!.name).toBe("Oldest");
+  });
+
+  it("should return empty array when no boards exist", () => {
+    expect(listBoards()).toEqual([]);
+  });
+
   it("should get board by id even when locked", () => {
     const board = createBoard("Active", "user-1");
     expect(getBoard(board.id)).not.toBeNull();
@@ -103,6 +120,49 @@ describe("Board model integration", () => {
 
     updated = updateBoard(board.id, { reveal_cards: 1 });
     expect(updated!.reveal_cards).toBe(1);
+  });
+
+  it("should persist reveal_cards=0 distinctly from undefined", () => {
+    const board = createBoard("Blind persist", "user-1");
+    updateBoard(board.id, { reveal_cards: 0 });
+    const reread = getBoard(board.id);
+    expect(reread!.reveal_cards).toBe(0);
+  });
+
+  it("should not change reveal_cards when only name updated", () => {
+    const board = createBoard("Keep reveal", "user-1");
+    updateBoard(board.id, { reveal_cards: 0 });
+    const updated = updateBoard(board.id, { name: "Renamed" });
+    expect(updated!.name).toBe("Renamed");
+    expect(updated!.reveal_cards).toBe(0);
+  });
+
+  it("should not change is_active when only reveal_cards updated", () => {
+    const board = createBoard("Lock+reveal indep", "user-1");
+    updateBoard(board.id, { is_active: 0 });
+    const updated = updateBoard(board.id, { reveal_cards: 0 });
+    expect(updated!.is_active).toBe(0);
+    expect(updated!.reveal_cards).toBe(0);
+  });
+
+  it("should apply name + is_active + reveal_cards in a single call", () => {
+    const board = createBoard("Combo", "user-1");
+    const updated = updateBoard(board.id, { name: "Both", is_active: 0, reveal_cards: 0 });
+    expect(updated!.name).toBe("Both");
+    expect(updated!.is_active).toBe(0);
+    expect(updated!.reveal_cards).toBe(0);
+  });
+
+  it("should return null when updating reveal_cards on non-existent board", () => {
+    const result = updateBoard("ghost", { reveal_cards: 0 });
+    expect(result).toBeNull();
+  });
+
+  it("should expose reveal_cards in getBoardFull", () => {
+    const board = createBoard("FullReveal", "user-1");
+    updateBoard(board.id, { reveal_cards: 0 });
+    const full = getBoardFull(board.id);
+    expect(full!.reveal_cards).toBe(0);
   });
 
   it("should return board unchanged when no updates provided", () => {
@@ -183,6 +243,50 @@ describe("Column model integration", () => {
     const renamed = renameColumn(cols[0]!.id, "Renamed!");
     expect(renamed).not.toBeNull();
     expect(renamed!.name).toBe("Renamed!");
+  });
+
+  it("should recolor a column", () => {
+    const cols = getColumns(boardId);
+    const recolored = recolorColumn(cols[0]!.id, "#123456");
+    expect(recolored).not.toBeNull();
+    expect(recolored!.color).toBe("#123456");
+  });
+
+  it("should not affect other columns when recoloring one", () => {
+    const cols = getColumns(boardId);
+    const originalColor1 = cols[1]!.color;
+    recolorColumn(cols[0]!.id, "#abcdef");
+    const after = getColumns(boardId);
+    expect(after[0]!.color).toBe("#abcdef");
+    expect(after[1]!.color).toBe(originalColor1);
+  });
+
+  it("should return null recoloring non-existent column", () => {
+    expect(recolorColumn("ghost", "#000000")).toBeNull();
+  });
+
+  it("should assign position N to the (N+1)th added column", () => {
+    addColumn(boardId, "Col 4"); // becomes position 3
+    const col5 = addColumn(boardId, "Col 5"); // becomes position 4
+    expect(col5!.position).toBe(4);
+  });
+
+  it("should reject the exact 6th column (boundary)", () => {
+    addColumn(boardId, "Col 4");
+    addColumn(boardId, "Col 5");
+    expect(getColumns(boardId).length).toBe(5);
+    expect(addColumn(boardId, "Col 6")).toBeNull();
+    expect(getColumns(boardId).length).toBe(5);
+  });
+
+  it("should still enforce max after deleting and re-adding", () => {
+    addColumn(boardId, "Col 4");
+    addColumn(boardId, "Col 5");
+    const cols = getColumns(boardId);
+    deleteColumn(cols[0]!.id); // back to 4
+    expect(getColumns(boardId).length).toBe(4);
+    expect(addColumn(boardId, "Col 5b")).not.toBeNull();
+    expect(addColumn(boardId, "Col 6")).toBeNull();
   });
 
   it("should return null renaming non-existent column", () => {
@@ -352,6 +456,37 @@ describe("Reactions integration", () => {
     expect(reactions!.length).toBe(0);
   });
 
+  it("should re-add reaction on third toggle (add/remove/add cycle)", () => {
+    toggleReaction(cardId, "u1", "Alice", "👍");
+    toggleReaction(cardId, "u1", "Alice", "👍");
+    const after = toggleReaction(cardId, "u1", "Alice", "👍");
+    expect(after!.length).toBe(1);
+    expect(after![0]!.emoji).toBe("👍");
+  });
+
+  it("should not affect other users when one toggles off", () => {
+    toggleReaction(cardId, "u1", "Alice", "👍");
+    toggleReaction(cardId, "u2", "Bob", "👍");
+    const after = toggleReaction(cardId, "u1", "Alice", "👍");
+    expect(after!.length).toBe(1);
+    expect(after![0]!.user_id).toBe("u2");
+  });
+
+  it("should accept all 6 valid emojis", () => {
+    for (const e of ["👍", "❤️", "🔥", "🎯", "💡", "👀"]) {
+      const r = toggleReaction(cardId, `u-${e}`, "X", e);
+      expect(r).not.toBeNull();
+    }
+  });
+
+  it("should reject empty string emoji", () => {
+    expect(toggleReaction(cardId, "u1", "Alice", "")).toBeNull();
+  });
+
+  it("should reject random emoji not in whitelist", () => {
+    expect(toggleReaction(cardId, "u1", "Alice", "🚀")).toBeNull();
+  });
+
   it("should allow multiple emojis from same user", () => {
     toggleReaction(cardId, "u1", "Alice", "👍");
     toggleReaction(cardId, "u1", "Alice", "🔥");
@@ -379,6 +514,15 @@ describe("Reactions integration", () => {
     const full = getBoardFull(boardId)!;
     const card = full.columns[0]!.cards[0]!;
     expect(card.reactions.length).toBe(2);
+  });
+
+  it("should expose empty reactions array for cards with no reactions in getBoardFull", () => {
+    // No reactions added to cardId — pin that the field is [], not undefined
+    // and not a stray default value
+    const full = getBoardFull(boardId)!;
+    const card = full.columns[0]!.cards.find((c) => c.id === cardId)!;
+    expect(Array.isArray(card.reactions)).toBe(true);
+    expect(card.reactions.length).toBe(0);
   });
 
   it("should cascade delete reactions when card is deleted", () => {

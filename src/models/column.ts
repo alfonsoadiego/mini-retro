@@ -23,7 +23,12 @@ export function addColumn(boardId: string, name: string): Column | null {
 
   if (existing && existing.count >= MAX_COLUMNS) return null;
 
-  const position = existing?.count ?? 0;
+  const maxPos = db
+    .query<{ max_pos: number | null }, [string]>(
+      "SELECT MAX(position) as max_pos FROM columns WHERE board_id = ?"
+    )
+    .get(boardId);
+  const position = (maxPos?.max_pos ?? -1) + 1;
   const id = crypto.randomUUID();
   const color = COLUMN_COLORS[position % COLUMN_COLORS.length]!;
 

@@ -253,6 +253,94 @@ describe("Admin API integration", () => {
     expect(res.status).toBe(404);
   });
 
+  it("should patch name and reveal_cards in same request", async () => {
+    const app = createTestApp();
+    const token = await makeAdminToken();
+
+    const createRes = await app.request("/api/admin/boards", {
+      method: "POST",
+      headers: { ...withCookie(token), "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "Combo" }),
+    });
+    const created = (await createRes.json()) as Board;
+
+    const res = await app.request(`/api/admin/boards/${created.id}`, {
+      method: "PATCH",
+      headers: { ...withCookie(token), "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "ComboNew", reveal_cards: 0 }),
+    });
+    const board = (await res.json()) as Board;
+    expect(board.name).toBe("ComboNew");
+    expect(board.reveal_cards).toBe(0);
+    expect(board.is_active).toBe(1);
+  });
+
+  it("should patch only reveal_cards without altering name", async () => {
+    const app = createTestApp();
+    const token = await makeAdminToken();
+
+    const createRes = await app.request("/api/admin/boards", {
+      method: "POST",
+      headers: { ...withCookie(token), "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "OnlyReveal" }),
+    });
+    const created = (await createRes.json()) as Board;
+
+    const res = await app.request(`/api/admin/boards/${created.id}`, {
+      method: "PATCH",
+      headers: { ...withCookie(token), "Content-Type": "application/json" },
+      body: JSON.stringify({ reveal_cards: 0 }),
+    });
+    const board = (await res.json()) as Board;
+    expect(board.name).toBe("OnlyReveal");
+    expect(board.reveal_cards).toBe(0);
+  });
+
+  it("should expose reveal_cards in board GET", async () => {
+    const app = createTestApp();
+    const adminToken = await makeAdminToken();
+    const userToken = await makeUserToken();
+
+    const createRes = await app.request("/api/admin/boards", {
+      method: "POST",
+      headers: { ...withCookie(adminToken), "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "Reveal GET" }),
+    });
+    const created = (await createRes.json()) as Board;
+
+    await app.request(`/api/admin/boards/${created.id}`, {
+      method: "PATCH",
+      headers: { ...withCookie(adminToken), "Content-Type": "application/json" },
+      body: JSON.stringify({ reveal_cards: 0 }),
+    });
+
+    const res = await app.request(`/api/boards/${created.id}`, {
+      headers: withCookie(userToken),
+    });
+    const board = (await res.json()) as Record<string, unknown>;
+    expect(board.reveal_cards).toBe(0);
+  });
+
+  it("should reject reveal_cards PATCH from non-admin user", async () => {
+    const app = createTestApp();
+    const adminToken = await makeAdminToken();
+    const userToken = await makeUserToken();
+
+    const createRes = await app.request("/api/admin/boards", {
+      method: "POST",
+      headers: { ...withCookie(adminToken), "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "Forbidden" }),
+    });
+    const created = (await createRes.json()) as Board;
+
+    const res = await app.request(`/api/admin/boards/${created.id}`, {
+      method: "PATCH",
+      headers: { ...withCookie(userToken), "Content-Type": "application/json" },
+      body: JSON.stringify({ reveal_cards: 0 }),
+    });
+    expect(res.status).toBe(403);
+  });
+
   it("should toggle reveal_cards via PATCH", async () => {
     const app = createTestApp();
     const token = await makeAdminToken();

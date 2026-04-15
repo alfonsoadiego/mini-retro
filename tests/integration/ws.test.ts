@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from "bun:test";
 import { setupTestDb, resetDb } from "../helpers/db.ts";
-import { createBoard, getBoardFull } from "../../src/models/board.ts";
+import { createBoard, getBoardFull, updateBoard } from "../../src/models/board.ts";
 import { getColumns } from "../../src/models/column.ts";
 import { getCard } from "../../src/models/card.ts";
 import {
@@ -260,5 +260,49 @@ describe("Board operations via models (simulating WS handler flow)", () => {
     state = getBoardFull(board.id)!;
     expect(state.columns.length).toBe(4);
     expect(state.columns[3]!.name).toBe("Action Items");
+  });
+
+  it("should simulate blind-writing flow: hide cards, write cards, reveal", () => {
+    const board = createBoard("Blind Retro", "admin");
+    expect(board.reveal_cards).toBe(1);
+
+    // Admin hides cards before writing starts
+    const hidden = updateBoard(board.id, { reveal_cards: 0 });
+    expect(hidden!.reveal_cards).toBe(0);
+
+    const full = getBoardFull(board.id)!;
+    const colId = full.columns[0]!.id;
+
+    // Multiple users write cards while hidden — write still works
+    const { addCard } = require("../../src/models/card.ts");
+    const c1 = addCard(board.id, colId, "user-1", "Alice", "secret 1");
+    const c2 = addCard(board.id, colId, "user-2", "Bob", "secret 2");
+    expect(c1).not.toBeNull();
+    expect(c2).not.toBeNull();
+
+    // Reveal-state remains 0 until explicitly toggled
+    expect(getBoardFull(board.id)!.reveal_cards).toBe(0);
+
+    // Admin reveals
+    const revealed = updateBoard(board.id, { reveal_cards: 1 });
+    expect(revealed!.reveal_cards).toBe(1);
+    // Cards are intact and visible in board state
+    const finalState = getBoardFull(board.id)!;
+    expect(finalState.columns[0]!.cards.length).toBe(2);
+    expect(finalState.columns[0]!.cards.map((c) => c.content).sort()).toEqual([
+      "secret 1",
+      "secret 2",
+    ]);
+  });
+
+  it("should keep reveal_cards independent of is_active", () => {
+    const board = createBoard("Indep", "admin");
+    updateBoard(board.id, { is_active: 0 });
+    expect(getBoardFull(board.id)!.reveal_cards).toBe(1);
+
+    updateBoard(board.id, { reveal_cards: 0 });
+    const state = getBoardFull(board.id)!;
+    expect(state.is_active).toBe(0);
+    expect(state.reveal_cards).toBe(0);
   });
 });
