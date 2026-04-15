@@ -253,6 +253,36 @@ describe("Admin API integration", () => {
     expect(res.status).toBe(404);
   });
 
+  it("should toggle reveal_cards via PATCH", async () => {
+    const app = createTestApp();
+    const token = await makeAdminToken();
+
+    const createRes = await app.request("/api/admin/boards", {
+      method: "POST",
+      headers: { ...withCookie(token), "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "Blind" }),
+    });
+    const created = (await createRes.json()) as Board;
+    expect(created.reveal_cards).toBe(1);
+
+    let res = await app.request(`/api/admin/boards/${created.id}`, {
+      method: "PATCH",
+      headers: { ...withCookie(token), "Content-Type": "application/json" },
+      body: JSON.stringify({ reveal_cards: 0 }),
+    });
+    let board = (await res.json()) as Board;
+    expect(board.reveal_cards).toBe(0);
+    expect(board.is_active).toBe(1);
+
+    res = await app.request(`/api/admin/boards/${created.id}`, {
+      method: "PATCH",
+      headers: { ...withCookie(token), "Content-Type": "application/json" },
+      body: JSON.stringify({ reveal_cards: 1 }),
+    });
+    board = (await res.json()) as Board;
+    expect(board.reveal_cards).toBe(1);
+  });
+
   it("should deactivate and reactivate a board", async () => {
     const app = createTestApp();
     const token = await makeAdminToken();

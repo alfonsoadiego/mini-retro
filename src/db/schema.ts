@@ -10,9 +10,17 @@ export function initSchema() {
       created_by  TEXT NOT NULL,
       created_at  TEXT NOT NULL DEFAULT (datetime('now')),
       expires_at  TEXT,
-      is_active   INTEGER NOT NULL DEFAULT 1
+      is_active   INTEGER NOT NULL DEFAULT 1,
+      reveal_cards INTEGER NOT NULL DEFAULT 1
     )
   `);
+
+  // Migration: add reveal_cards column if missing (existing DBs)
+  try {
+    db.exec("ALTER TABLE boards ADD COLUMN reveal_cards INTEGER NOT NULL DEFAULT 1");
+  } catch {
+    // Column already exists
+  }
 
   db.exec(`
     CREATE TABLE IF NOT EXISTS columns (

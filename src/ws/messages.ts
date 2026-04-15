@@ -10,7 +10,8 @@ export type ClientMessage =
   | { type: "column:recolor"; columnId: string; color: string }
   | { type: "cursor:move"; x: number; y: number }
   | { type: "card:react"; cardId: string; emoji: string }
-  | { type: "board:lock"; locked: boolean };
+  | { type: "board:lock"; locked: boolean }
+  | { type: "board:reveal"; revealed: boolean };
 
 export function parseClientMessage(raw: string): ClientMessage | null {
   try {
@@ -81,6 +82,10 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       case "board:lock":
         if (typeof msg.locked !== "boolean") return null;
         return { type: "board:lock", locked: msg.locked };
+
+      case "board:reveal":
+        if (typeof msg.revealed !== "boolean") return null;
+        return { type: "board:reveal", revealed: msg.revealed };
 
       default:
         return null;

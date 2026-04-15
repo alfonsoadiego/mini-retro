@@ -282,6 +282,26 @@ describe("parseClientMessage", () => {
     });
   });
 
+  describe("board:reveal", () => {
+    it("should parse valid board:reveal true", () => {
+      const msg = parseClientMessage(JSON.stringify({ type: "board:reveal", revealed: true }));
+      expect(msg).toEqual({ type: "board:reveal", revealed: true });
+    });
+
+    it("should parse valid board:reveal false", () => {
+      const msg = parseClientMessage(JSON.stringify({ type: "board:reveal", revealed: false }));
+      expect(msg).toEqual({ type: "board:reveal", revealed: false });
+    });
+
+    it("should reject missing revealed", () => {
+      expect(parseClientMessage(JSON.stringify({ type: "board:reveal" }))).toBeNull();
+    });
+
+    it("should reject non-boolean revealed", () => {
+      expect(parseClientMessage(JSON.stringify({ type: "board:reveal", revealed: 1 }))).toBeNull();
+    });
+  });
+
   describe("invalid messages", () => {
     it("should reject invalid JSON", () => {
       expect(parseClientMessage("not json")).toBeNull();

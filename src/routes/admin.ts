@@ -40,7 +40,7 @@ adminRoutes.post("/boards", async (c) => {
 
 adminRoutes.patch("/boards/:id", async (c) => {
   const id = c.req.param("id");
-  const body = await c.req.json<{ name?: string; is_active?: number }>();
+  const body = await c.req.json<{ name?: string; is_active?: number; reveal_cards?: number }>();
 
   if (body.name && body.name.length > 100) {
     return c.json({ error: "Board name too long (max 100)" }, 400);

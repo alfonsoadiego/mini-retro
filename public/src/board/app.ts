@@ -88,11 +88,16 @@ export class RetroBoardApp extends LitElement {
       const board = msg.board as any;
       store.setBoardState(board as BoardData);
       store.setLocked(board.is_active === 0);
+      store.setRevealed(board.reveal_cards !== 0);
       this.loading = false;
     });
 
     this.ws.on("board:locked", (msg) => {
       store.setLocked(msg.locked as boolean);
+    });
+
+    this.ws.on("board:revealed", (msg) => {
+      store.setRevealed(msg.revealed as boolean);
     });
 
     this.ws.on("participants:list", (msg) => {
@@ -206,7 +211,7 @@ export class RetroBoardApp extends LitElement {
       `;
     }
 
-    const { board, participants, cursors, locked, connectionStatus } = this.boardState || {};
+    const { board, participants, cursors, locked, revealed, connectionStatus } = this.boardState || {};
     if (!board) return html`<div class="loading">Loading board...</div>`;
 
     const isAdmin = this.user?.roles?.includes("retro-admin") || false;
@@ -229,6 +234,11 @@ export class RetroBoardApp extends LitElement {
 
           <div class="board-toolbar">
             ${isAdmin ? html`
+              <button class="btn ${revealed ? "btn-ghost" : "btn-primary"}" style="font-size:0.75rem;padding:6px 12px"
+                @click=${() => this._sendMessage({ type: "board:reveal", revealed: !revealed })}
+                title=${revealed ? "Hide cards from other users (blind writing)" : "Reveal all cards"}>
+                ${revealed ? "Hide cards" : "Reveal cards"}
+              </button>
               <button class="btn ${locked ? "btn-primary" : "btn-ghost"}" style="font-size:0.75rem;padding:6px 12px"
                 @click=${() => this._sendMessage({ type: "board:lock", locked: !locked })}>
                 ${locked ? "Unlock" : "Lock board"}
@@ -247,6 +257,7 @@ export class RetroBoardApp extends LitElement {
                 .column=${col}
                 .currentUserSub=${this.user?.sub || ""}
                 .locked=${locked || false}
+                .revealed=${revealed !== false}
                 @send-message=${(e: CustomEvent) => this._sendMessage(e.detail)}
               ></retro-column>
             `

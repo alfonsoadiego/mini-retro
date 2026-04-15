@@ -7,6 +7,7 @@ export interface Board {
   created_at: string;
   expires_at: string | null;
   is_active: number;
+  reveal_cards: number;
 }
 
 export interface BoardWithColumns extends Board {
@@ -148,7 +149,7 @@ export function getBoardFull(id: string): BoardWithColumns | null {
 
 export function updateBoard(
   id: string,
-  updates: { name?: string; is_active?: number }
+  updates: { name?: string; is_active?: number; reveal_cards?: number }
 ): Board | null {
   const db = getDb();
   const fields: string[] = [];
@@ -161,6 +162,10 @@ export function updateBoard(
   if (updates.is_active !== undefined) {
     fields.push("is_active = ?");
     values.push(updates.is_active);
+  }
+  if (updates.reveal_cards !== undefined) {
+    fields.push("reveal_cards = ?");
+    values.push(updates.reveal_cards);
   }
 
   if (fields.length === 0) return getBoard(id);

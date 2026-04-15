@@ -8,6 +8,7 @@ export class RetroColumn extends LitElement {
     column: { type: Object },
     currentUserSub: { type: String },
     locked: { type: Boolean },
+    revealed: { type: Boolean },
     newCardText: { state: true },
     editingCardId: { state: true },
     editText: { state: true },
@@ -17,6 +18,7 @@ export class RetroColumn extends LitElement {
   declare column: Column & { cards: Card[] };
   declare currentUserSub: string;
   declare locked: boolean;
+  declare revealed: boolean;
   declare newCardText: string;
   declare editingCardId: string | null;
   declare editText: string;
@@ -188,8 +190,10 @@ export class RetroColumn extends LitElement {
           @dragleave=${!this.locked ? this._onDragLeave : null}
           @drop=${!this.locked ? this._onDrop : null}
         >
-          ${col.cards.map((card) =>
-            this.editingCardId === card.id
+          ${col.cards.map((card) => {
+            const isOwn = card.author_id === this.currentUserSub;
+            const hidden = this.revealed === false && !isOwn;
+            return this.editingCardId === card.id
               ? html`
                   <div class="retro-card">
                     <textarea class="edit-card-textarea" .value=${this.editText || ""}
@@ -204,28 +208,38 @@ export class RetroColumn extends LitElement {
                     </div>
                   </div>`
               : html`
-                  <div class="retro-card"
-                    draggable=${!this.locked ? "true" : "false"}
-                    @dragstart=${!this.locked ? (e: DragEvent) => this._onDragStart(e, card.id) : null}
-                    @dragend=${!this.locked ? this._onDragEnd : null}
+                  <div class="retro-card ${hidden ? "card-hidden" : ""}"
+                    draggable=${!this.locked && !hidden ? "true" : "false"}
+                    @dragstart=${!this.locked && !hidden ? (e: DragEvent) => this._onDragStart(e, card.id) : null}
+                    @dragend=${!this.locked && !hidden ? this._onDragEnd : null}
                   >
-                    <div class="card-content">${card.content}</div>
-                    ${this._renderReactions(card)}
-                    <div class="card-footer">
-                      <span class="card-author">
-                        <span class="card-author-dot"></span>
-                        ${card.author_name}
-                      </span>
-                      <div class="card-actions">
-                        ${!this.locked && card.author_id === this.currentUserSub
-                          ? html`
-                              <button class="card-action-btn" title="Edit" @click=${() => this._startEdit(card)}>&#9998;</button>
-                              <button class="card-action-btn delete" title="Delete" @click=${() => this._deleteCard(card.id)}>&#10005;</button>`
-                          : null}
-                      </div>
-                    </div>
-                  </div>`
-          )}
+                    ${hidden
+                      ? html`
+                          <div class="card-content card-content-hidden">${"▒".repeat(Math.min(40, Math.max(12, card.content.length)))}</div>
+                          <div class="card-footer">
+                            <span class="card-author card-author-hidden">
+                              <span class="card-author-dot"></span>
+                              🤐 hidden until reveal
+                            </span>
+                          </div>`
+                      : html`
+                          <div class="card-content">${card.content}</div>
+                          ${this._renderReactions(card)}
+                          <div class="card-footer">
+                            <span class="card-author">
+                              <span class="card-author-dot"></span>
+                              ${card.author_name}
+                            </span>
+                            <div class="card-actions">
+                              ${!this.locked && isOwn
+                                ? html`
+                                    <button class="card-action-btn" title="Edit" @click=${() => this._startEdit(card)}>&#9998;</button>
+                                    <button class="card-action-btn delete" title="Delete" @click=${() => this._deleteCard(card.id)}>&#10005;</button>`
+                                : null}
+                            </div>
+                          </div>`}
+                  </div>`;
+          })}
         </div>
 
         ${!this.locked ? html`

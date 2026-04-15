@@ -51,6 +51,7 @@ export interface BoardState {
   participants: Participant[];
   cursors: Map<string, CursorInfo>;
   locked: boolean;
+  revealed: boolean;
   connectionStatus: "connected" | "connecting" | "disconnected";
 }
 
@@ -62,6 +63,7 @@ class Store {
     participants: [],
     cursors: new Map(),
     locked: false,
+    revealed: true,
     connectionStatus: "disconnected",
   };
 
@@ -235,6 +237,11 @@ class Store {
 
   setLocked(locked: boolean) {
     this.state = { ...this.state, locked };
+    this.notify();
+  }
+
+  setRevealed(revealed: boolean) {
+    this.state = { ...this.state, revealed };
     this.notify();
   }
 

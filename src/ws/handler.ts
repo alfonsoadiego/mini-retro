@@ -91,7 +91,7 @@ export const wsHandler = {
     const { boardId, user } = ws.data;
 
     // Block mutations on locked boards (allow cursor:move and board:lock/unlock)
-    if (msg.type !== "cursor:move" && msg.type !== "board:lock") {
+    if (msg.type !== "cursor:move" && msg.type !== "board:lock" && msg.type !== "board:reveal") {
       const board = getBoard(boardId);
       if (board && !board.is_active) {
         ws.send(JSON.stringify({ type: "error", message: "Board is locked" }));
@@ -218,6 +218,21 @@ export const wsHandler = {
           broadcastToAll(
             boardId,
             JSON.stringify({ type: "board:locked", locked: msg.locked })
+          );
+        }
+        break;
+      }
+
+      case "board:reveal": {
+        if (!user.roles.includes(config.adminRole)) {
+          ws.send(JSON.stringify({ type: "error", message: "Admin required" }));
+          break;
+        }
+        const updated = updateBoard(boardId, { reveal_cards: msg.revealed ? 1 : 0 });
+        if (updated) {
+          broadcastToAll(
+            boardId,
+            JSON.stringify({ type: "board:revealed", revealed: msg.revealed })
           );
         }
         break;

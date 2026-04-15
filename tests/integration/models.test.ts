@@ -90,6 +90,21 @@ describe("Board model integration", () => {
     expect(updated!.is_active).toBe(0);
   });
 
+  it("should default reveal_cards to 1 (revealed) on create", () => {
+    const board = createBoard("Default reveal", "user-1");
+    expect(board.reveal_cards).toBe(1);
+  });
+
+  it("should toggle reveal_cards via updateBoard", () => {
+    const board = createBoard("Blind", "user-1");
+    let updated = updateBoard(board.id, { reveal_cards: 0 });
+    expect(updated!.reveal_cards).toBe(0);
+    expect(updated!.is_active).toBe(1);
+
+    updated = updateBoard(board.id, { reveal_cards: 1 });
+    expect(updated!.reveal_cards).toBe(1);
+  });
+
   it("should return board unchanged when no updates provided", () => {
     const board = createBoard("NoChange", "user-1");
     const result = updateBoard(board.id, {});
