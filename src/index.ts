@@ -8,6 +8,13 @@ import { boardRoutes } from "./routes/board.ts";
 import { wsHandler } from "./ws/handler.ts";
 import { verifySession } from "./auth/session.ts";
 import { getBoard } from "./models/board.ts";
+import { devAutoLogin } from "./middleware/devAuth.ts";
+
+// Refuse to start rather than silently serve an app with auth disabled.
+if (process.env.DEV_AUTH === "true" && process.env.NODE_ENV === "production") {
+  console.error("FATAL: DEV_AUTH=true is not allowed with NODE_ENV=production");
+  process.exit(1);
+}
 
 // Initialize database
 initSchema();
@@ -16,6 +23,9 @@ const app = new Hono();
 
 // Health check (no auth)
 app.get("/health", (c) => c.json({ ok: true }));
+
+// Dev-only: auto-login without Keycloak (no-op unless DEV_AUTH=true)
+app.use("*", devAutoLogin);
 
 // Auth routes (OIDC)
 app.route("/auth", authRoutes);
@@ -41,6 +51,13 @@ app.use("/*", async (c, next) => {
   }
 });
 app.use("/*", serveStatic({ root: "./public" }));
+
+if (config.devAuth) {
+  console.warn(
+    `⚠  DEV_AUTH enabled — auth bypassed, everyone is "${config.devUserName}" (admin).\n` +
+      `   Use ?dev_user=Bob to join as somebody else.`
+  );
+}
 
 console.log(`Mini Retro running on http://localhost:${config.port}`);
 
