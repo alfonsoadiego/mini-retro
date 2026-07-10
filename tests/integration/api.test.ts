@@ -4,7 +4,7 @@ import { setupTestDb, resetDb } from "../helpers/db.ts";
 import { adminRoutes } from "../../src/routes/admin.ts";
 import { boardRoutes } from "../../src/routes/board.ts";
 import { createSession } from "../../src/auth/session.ts";
-import type { Board } from "../../src/models/board.ts";
+import { updateBoard, type Board } from "../../src/models/board.ts";
 
 // Set test session secret
 process.env.SESSION_SECRET = "test-api-secret-32-bytes-long!!!";
@@ -369,6 +369,51 @@ describe("Admin API integration", () => {
     });
     board = (await res.json()) as Board;
     expect(board.reveal_cards).toBe(1);
+  });
+
+  it("should ignore hidden_by supplied in the PATCH body", async () => {
+    const app = createTestApp();
+    const token = await makeAdminToken();
+
+    const createRes = await app.request("/api/admin/boards", {
+      method: "POST",
+      headers: { ...withCookie(token), "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "Spoof" }),
+    });
+    const created = (await createRes.json()) as Board;
+
+    const res = await app.request(`/api/admin/boards/${created.id}`, {
+      method: "PATCH",
+      headers: { ...withCookie(token), "Content-Type": "application/json" },
+      body: JSON.stringify({ reveal_cards: 0, hidden_by: "someone-else", hidden_by_name: "Mallory" }),
+    });
+    const board = (await res.json()) as Board;
+    expect(board.reveal_cards).toBe(0);
+    expect(board.hidden_by).toBeNull();
+    expect(board.hidden_by_name).toBeNull();
+  });
+
+  it("should clear hidden_by when revealing via PATCH", async () => {
+    const app = createTestApp();
+    const token = await makeAdminToken();
+
+    const createRes = await app.request("/api/admin/boards", {
+      method: "POST",
+      headers: { ...withCookie(token), "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "PatchReveal" }),
+    });
+    const created = (await createRes.json()) as Board;
+    updateBoard(created.id, { reveal_cards: 0, hidden_by: "admin-1", hidden_by_name: "Alice" });
+
+    const res = await app.request(`/api/admin/boards/${created.id}`, {
+      method: "PATCH",
+      headers: { ...withCookie(token), "Content-Type": "application/json" },
+      body: JSON.stringify({ reveal_cards: 1 }),
+    });
+    const board = (await res.json()) as Board;
+    expect(board.reveal_cards).toBe(1);
+    expect(board.hidden_by).toBeNull();
+    expect(board.hidden_by_name).toBeNull();
   });
 
   it("should deactivate and reactivate a board", async () => {

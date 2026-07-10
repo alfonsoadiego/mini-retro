@@ -11,13 +11,27 @@ export function initSchema() {
       created_at  TEXT NOT NULL DEFAULT (datetime('now')),
       expires_at  TEXT,
       is_active   INTEGER NOT NULL DEFAULT 1,
-      reveal_cards INTEGER NOT NULL DEFAULT 1
+      reveal_cards INTEGER NOT NULL DEFAULT 1,
+      hidden_by   TEXT,
+      hidden_by_name TEXT
     )
   `);
 
   // Migration: add reveal_cards column if missing (existing DBs)
   try {
     db.exec("ALTER TABLE boards ADD COLUMN reveal_cards INTEGER NOT NULL DEFAULT 1");
+  } catch {
+    // Column already exists
+  }
+
+  // Migration: track who hid the cards, so only they can reveal them again
+  try {
+    db.exec("ALTER TABLE boards ADD COLUMN hidden_by TEXT");
+  } catch {
+    // Column already exists
+  }
+  try {
+    db.exec("ALTER TABLE boards ADD COLUMN hidden_by_name TEXT");
   } catch {
     // Column already exists
   }

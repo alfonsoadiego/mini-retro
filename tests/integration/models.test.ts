@@ -7,6 +7,7 @@ import {
   getBoardFull,
   updateBoard,
   deleteBoard,
+  canRevealCards,
   type Board,
   type BoardWithColumns,
 } from "../../src/models/board.ts";
@@ -163,6 +164,69 @@ describe("Board model integration", () => {
     updateBoard(board.id, { reveal_cards: 0 });
     const full = getBoardFull(board.id);
     expect(full!.reveal_cards).toBe(0);
+  });
+
+  it("should default hidden_by to null on create", () => {
+    const board = createBoard("Fresh", "user-1");
+    expect(board.hidden_by).toBeNull();
+    expect(board.hidden_by_name).toBeNull();
+  });
+
+  it("should persist hidden_by and hidden_by_name via updateBoard", () => {
+    const board = createBoard("Owned", "user-1");
+    const hidden = updateBoard(board.id, {
+      reveal_cards: 0,
+      hidden_by: "user-1",
+      hidden_by_name: "Alice",
+    });
+    expect(hidden!.hidden_by).toBe("user-1");
+    expect(hidden!.hidden_by_name).toBe("Alice");
+  });
+
+  it("should clear hidden_by when explicitly set to null", () => {
+    const board = createBoard("Cleared", "user-1");
+    updateBoard(board.id, { reveal_cards: 0, hidden_by: "user-1", hidden_by_name: "Alice" });
+    const revealed = updateBoard(board.id, {
+      reveal_cards: 1,
+      hidden_by: null,
+      hidden_by_name: null,
+    });
+    expect(revealed!.hidden_by).toBeNull();
+    expect(revealed!.hidden_by_name).toBeNull();
+  });
+
+  it("should not touch hidden_by when only name is updated", () => {
+    const board = createBoard("Sticky", "user-1");
+    updateBoard(board.id, { reveal_cards: 0, hidden_by: "user-1", hidden_by_name: "Alice" });
+    const updated = updateBoard(board.id, { name: "Renamed" });
+    expect(updated!.hidden_by).toBe("user-1");
+    expect(updated!.hidden_by_name).toBe("Alice");
+  });
+
+  describe("canRevealCards", () => {
+    it("should let the hider reveal their own hidden cards", () => {
+      expect(canRevealCards({ hidden_by: "user-1" }, "user-1")).toBe(true);
+    });
+
+    it("should stop anyone else from revealing", () => {
+      expect(canRevealCards({ hidden_by: "user-1" }, "user-2")).toBe(false);
+    });
+
+    it("should let any admin reveal a board with no recorded hider", () => {
+      expect(canRevealCards({ hidden_by: null }, "user-2")).toBe(true);
+    });
+
+    it("should treat an empty hidden_by as no owner", () => {
+      expect(canRevealCards({ hidden_by: "" }, "user-2")).toBe(true);
+    });
+
+    it("should gate a real hidden board against a second admin", () => {
+      const board = createBoard("Gated", "admin-1");
+      updateBoard(board.id, { reveal_cards: 0, hidden_by: "admin-1", hidden_by_name: "Alice" });
+      const hidden = getBoard(board.id)!;
+      expect(canRevealCards(hidden, "admin-1")).toBe(true);
+      expect(canRevealCards(hidden, "admin-2")).toBe(false);
+    });
   });
 
   it("should return board unchanged when no updates provided", () => {
@@ -484,7 +548,12 @@ describe("Reactions integration", () => {
   });
 
   it("should reject random emoji not in whitelist", () => {
-    expect(toggleReaction(cardId, "u1", "Alice", "🚀")).toBeNull();
+    expect(toggleReaction(cardId, "u1", "Alice", "🦄")).toBeNull();
+  });
+
+  it("should reject a bare emoji whose allowed form carries a variation selector", () => {
+    expect(toggleReaction(cardId, "u1", "Alice", "☠")).toBeNull(); // ☠ without U+FE0F
+    expect(toggleReaction(cardId, "u1", "Alice", "☠️")).not.toBeNull(); // ☠️
   });
 
   it("should allow multiple emojis from same user", () => {

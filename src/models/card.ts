@@ -1,7 +1,12 @@
 import { getDb } from "../db/connection.ts";
 import type { Card, Reaction } from "./board.ts";
 
-const VALID_EMOJIS = new Set(["👍", "❤️", "🔥", "🎯", "💡", "👀"]);
+// Must mirror REACTION_EMOJIS in public/src/board/emojis.ts (a test checks it).
+export const VALID_EMOJIS = new Set([
+  "👍", "❤️", "🔥", "🎯", "💡", "👀",
+  "😂", "🎉", "🙌", "💯", "⚡", "🚀",
+  "😕", "👎", "🤔", "🐛", "☠️", "🧊",
+]);
 
 const MAX_CONTENT_LENGTH = 1000;
 

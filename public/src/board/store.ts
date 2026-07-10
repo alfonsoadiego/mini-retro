@@ -52,6 +52,10 @@ export interface BoardState {
   cursors: Map<string, CursorInfo>;
   locked: boolean;
   revealed: boolean;
+  hiddenBy: string | null;
+  hiddenByName: string | null;
+  /** Author subs whose cards stay visible. Empty means "show everyone". */
+  authorFilter: string[];
   connectionStatus: "connected" | "connecting" | "disconnected";
 }
 
@@ -64,6 +68,9 @@ class Store {
     cursors: new Map(),
     locked: false,
     revealed: true,
+    hiddenBy: null,
+    hiddenByName: null,
+    authorFilter: [],
     connectionStatus: "disconnected",
   };
 
@@ -107,10 +114,20 @@ class Store {
   }
 
   removeParticipant(participantId: string) {
-    this.state = {
-      ...this.state,
-      participants: this.state.participants.filter((p) => p.id !== participantId),
-    };
+    const leaving = this.state.participants.find((p) => p.id === participantId);
+    const participants = this.state.participants.filter((p) => p.id !== participantId);
+
+    // Drop the filter for a sub that no longer has any connection open,
+    // otherwise their cards would stay hidden with nothing to click to undo it.
+    const stillHere = leaving
+      ? participants.some((p) => p.sub === leaving.sub)
+      : true;
+    const authorFilter =
+      leaving && !stillHere
+        ? this.state.authorFilter.filter((s) => s !== leaving.sub)
+        : this.state.authorFilter;
+
+    this.state = { ...this.state, participants, authorFilter };
     this.notify();
   }
 
@@ -240,8 +257,24 @@ class Store {
     this.notify();
   }
 
-  setRevealed(revealed: boolean) {
-    this.state = { ...this.state, revealed };
+  setRevealed(revealed: boolean, hiddenBy: string | null = null, hiddenByName: string | null = null) {
+    this.state = { ...this.state, revealed, hiddenBy, hiddenByName };
+    this.notify();
+  }
+
+  /** Local-only view filter; never leaves this browser. */
+  toggleAuthorFilter(sub: string) {
+    const current = this.state.authorFilter;
+    const authorFilter = current.includes(sub)
+      ? current.filter((s) => s !== sub)
+      : [...current, sub];
+    this.state = { ...this.state, authorFilter };
+    this.notify();
+  }
+
+  clearAuthorFilter() {
+    if (this.state.authorFilter.length === 0) return;
+    this.state = { ...this.state, authorFilter: [] };
     this.notify();
   }
 

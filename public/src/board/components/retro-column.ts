@@ -1,7 +1,6 @@
 import { LitElement, html } from "lit";
 import type { Column, Card } from "../store.ts";
-
-const EMOJIS = ["👍", "❤️", "🔥", "🎯", "💡", "👀"];
+import { REACTION_EMOJIS, EMOJI_COLUMNS } from "../emojis.ts";
 
 export class RetroColumn extends LitElement {
   static properties = {
@@ -9,6 +8,7 @@ export class RetroColumn extends LitElement {
     currentUserSub: { type: String },
     locked: { type: Boolean },
     revealed: { type: Boolean },
+    authorFilter: { type: Array },
     newCardText: { state: true },
     editingCardId: { state: true },
     editText: { state: true },
@@ -19,6 +19,7 @@ export class RetroColumn extends LitElement {
   declare currentUserSub: string;
   declare locked: boolean;
   declare revealed: boolean;
+  declare authorFilter: string[];
   declare newCardText: string;
   declare editingCardId: string | null;
   declare editText: string;
@@ -30,6 +31,16 @@ export class RetroColumn extends LitElement {
     this.dispatchEvent(
       new CustomEvent("send-message", { detail, bubbles: true, composed: true })
     );
+  }
+
+  private get _isFiltering(): boolean {
+    return (this.authorFilter || []).length > 0;
+  }
+
+  private get _visibleCards(): Card[] {
+    const cards = this.column.cards || [];
+    if (!this._isFiltering) return cards;
+    return cards.filter((c) => this.authorFilter.includes(c.author_id));
   }
 
   private _renameColumn(e: Event) {
@@ -107,6 +118,11 @@ export class RetroColumn extends LitElement {
     const cardId = e.dataTransfer!.getData("text/plain");
     if (!cardId) return;
 
+    // Drop position is derived from the rendered cards, so a filtered column
+    // would compute an index into the wrong list. Reordering stays off while
+    // filtering (the UI also blocks it).
+    if (this._isFiltering) return;
+
     // Calculate drop position based on mouse Y relative to existing cards
     const cardsEl = e.currentTarget as HTMLElement;
     const cardEls = Array.from(cardsEl.querySelectorAll(".retro-card"));
@@ -139,8 +155,10 @@ export class RetroColumn extends LitElement {
       groups.set(r.emoji, g);
     }
 
+    // The picker is anchored to this row, not to the "+" button: the button
+    // drifts right as chips are added and a 3-row picker would overflow the column.
     return html`
-      <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:8px;align-items:center">
+      <div style="position:relative;display:flex;flex-wrap:wrap;gap:4px;margin-top:8px;align-items:center">
         ${Array.from(groups.entries()).map(
           ([emoji, g]) => html`
             <button
@@ -151,19 +169,17 @@ export class RetroColumn extends LitElement {
             >${emoji} ${g.count}</button>
           `
         )}
-        <div style="position:relative">
-          <button style="width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:0.9rem;color:var(--text-secondary);background:var(--bg-glass);border:1px solid var(--border-glass);cursor:pointer"
-            @click=${() => this._togglePicker(card.id)}>+</button>
-          ${this.pickerCardId === card.id
-            ? html`
-                <div style="position:absolute;top:100%;left:0;margin-top:4px;display:flex;gap:2px;padding:4px 6px;background:var(--bg-secondary);border:1px solid var(--border-glass);border-radius:8px;box-shadow:var(--shadow);z-index:10">
-                  ${EMOJIS.map(
-                    (e) => html`<button style="width:28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:4px;font-size:1rem;cursor:pointer;background:none;border:none" @click=${() => this._react(card.id, e)}>${e}</button>`
-                  )}
-                </div>
-              `
-            : null}
-        </div>
+        <button style="width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:0.9rem;color:var(--text-secondary);background:var(--bg-glass);border:1px solid var(--border-glass);cursor:pointer"
+          @click=${() => this._togglePicker(card.id)}>+</button>
+        ${this.pickerCardId === card.id
+          ? html`
+              <div class="emoji-picker" style="grid-template-columns:repeat(${EMOJI_COLUMNS},28px)">
+                ${REACTION_EMOJIS.map(
+                  (e) => html`<button title=${e} style="width:28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:4px;font-size:1rem;cursor:pointer;background:none;border:none" @click=${() => this._react(card.id, e)}>${e}</button>`
+                )}
+              </div>
+            `
+          : null}
       </div>
     `;
   }
@@ -172,8 +188,12 @@ export class RetroColumn extends LitElement {
     const col = this.column;
     if (!col) return html``;
 
+    const visible = this._visibleCards;
+    const total = (col.cards || []).length;
+    const canDrag = !this.locked && !this._isFiltering;
+
     return html`
-      <div class="retro-column" style="--col-accent: ${col.color}">
+      <div class="retro-column ${this._isFiltering ? "column-filtered" : ""}" style="--col-accent: ${col.color}">
         <div class="column-header">
           ${!this.locked ? html`<input type="color" class="column-color-picker" .value=${col.color}
             @change=${this._recolor} title="Change column color" />` : null}
@@ -182,15 +202,20 @@ export class RetroColumn extends LitElement {
             : html`<input class="column-title" .value=${col.name}
                 @blur=${this._renameColumn}
                 @keydown=${(e: KeyboardEvent) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />`}
-          <span class="column-card-count">${col.cards.length}</span>
+          <span class="column-card-count" title=${this._isFiltering ? `${visible.length} of ${total} cards shown` : ""}>
+            ${this._isFiltering ? `${visible.length}/${total}` : total}
+          </span>
         </div>
 
         <div class="column-cards"
-          @dragover=${!this.locked ? this._onDragOver : null}
-          @dragleave=${!this.locked ? this._onDragLeave : null}
-          @drop=${!this.locked ? this._onDrop : null}
+          @dragover=${canDrag ? this._onDragOver : null}
+          @dragleave=${canDrag ? this._onDragLeave : null}
+          @drop=${canDrag ? this._onDrop : null}
         >
-          ${col.cards.map((card) => {
+          ${this._isFiltering && visible.length === 0
+            ? html`<div class="column-empty-filtered">No cards from the selected people</div>`
+            : null}
+          ${visible.map((card) => {
             const isOwn = card.author_id === this.currentUserSub;
             const hidden = this.revealed === false && !isOwn;
             return this.editingCardId === card.id
@@ -208,10 +233,10 @@ export class RetroColumn extends LitElement {
                     </div>
                   </div>`
               : html`
-                  <div class="retro-card ${hidden ? "card-hidden" : ""}"
-                    draggable=${!this.locked && !hidden ? "true" : "false"}
-                    @dragstart=${!this.locked && !hidden ? (e: DragEvent) => this._onDragStart(e, card.id) : null}
-                    @dragend=${!this.locked && !hidden ? this._onDragEnd : null}
+                  <div class="retro-card ${hidden ? "card-hidden" : ""} ${this.pickerCardId === card.id ? "picker-open" : ""}"
+                    draggable=${canDrag && !hidden ? "true" : "false"}
+                    @dragstart=${canDrag && !hidden ? (e: DragEvent) => this._onDragStart(e, card.id) : null}
+                    @dragend=${canDrag && !hidden ? this._onDragEnd : null}
                   >
                     ${hidden
                       ? html`

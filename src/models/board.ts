@@ -8,6 +8,8 @@ export interface Board {
   expires_at: string | null;
   is_active: number;
   reveal_cards: number;
+  hidden_by: string | null;
+  hidden_by_name: string | null;
 }
 
 export interface BoardWithColumns extends Board {
@@ -147,9 +149,26 @@ export function getBoardFull(id: string): BoardWithColumns | null {
   };
 }
 
+/**
+ * Cards may only be revealed by whoever hid them. Boards hidden before this
+ * rule existed carry no owner, so any admin can still reveal them.
+ */
+export function canRevealCards(
+  board: Pick<Board, "hidden_by">,
+  userSub: string
+): boolean {
+  return !board.hidden_by || board.hidden_by === userSub;
+}
+
 export function updateBoard(
   id: string,
-  updates: { name?: string; is_active?: number; reveal_cards?: number }
+  updates: {
+    name?: string;
+    is_active?: number;
+    reveal_cards?: number;
+    hidden_by?: string | null;
+    hidden_by_name?: string | null;
+  }
 ): Board | null {
   const db = getDb();
   const fields: string[] = [];
@@ -166,6 +185,14 @@ export function updateBoard(
   if (updates.reveal_cards !== undefined) {
     fields.push("reveal_cards = ?");
     values.push(updates.reveal_cards);
+  }
+  if (updates.hidden_by !== undefined) {
+    fields.push("hidden_by = ?");
+    values.push(updates.hidden_by);
+  }
+  if (updates.hidden_by_name !== undefined) {
+    fields.push("hidden_by_name = ?");
+    values.push(updates.hidden_by_name);
   }
 
   if (fields.length === 0) return getBoard(id);

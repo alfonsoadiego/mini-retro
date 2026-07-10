@@ -1,4 +1,5 @@
 .board-layout {
+  --sidebar-w: 240px;
   display: flex;
   height: 100vh;
   overflow: hidden;
@@ -20,10 +21,16 @@
   text-decoration: none;
 }
 
+/* let <aside> be the flex item, so it spans the full viewport height */
+retro-participant-sidebar {
+  display: contents;
+}
+
 .sidebar {
-  width: 240px;
-  min-width: 240px;
-  padding: 24px 16px;
+  width: var(--sidebar-w);
+  min-width: var(--sidebar-w);
+  /* bottom padding clears the floating actions menu */
+  padding: 24px 16px 72px;
   background: var(--bg-secondary);
   border-right: 1px solid var(--border-glass);
   display: flex;
@@ -70,18 +77,102 @@
   gap: 6px;
 }
 
+.participant-hint {
+  margin-top: 2px;
+  font-size: 0.68rem;
+  color: var(--text-muted);
+}
+
 .participant-badge {
   display: flex;
   align-items: center;
   gap: 10px;
+  width: 100%;
   padding: 8px 10px;
   border-radius: var(--radius-sm);
-  transition: background var(--transition-fast);
+  text-align: left;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: background var(--transition-fast), opacity var(--transition-fast);
   animation: slideUp 300ms ease both;
 }
 
 .participant-badge:hover {
   background: var(--bg-glass);
+}
+
+.participant-badge:focus-visible {
+  outline: 2px solid var(--accent-blue);
+  outline-offset: 2px;
+}
+
+/* While a filter is on, selected people stand out and the rest recede */
+.participant-badge.filter-active {
+  background: var(--bg-glass);
+  border-color: var(--accent-blue);
+}
+
+.participant-badge.filter-muted {
+  opacity: 0.4;
+}
+
+.participant-badge.filter-muted:hover {
+  opacity: 0.75;
+}
+
+.clear-filter-btn {
+  padding: 7px 10px;
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  background: var(--bg-glass);
+  border: 1px solid var(--border-glass);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.clear-filter-btn:hover {
+  color: var(--text-primary);
+  border-color: var(--border-glass-hover);
+}
+
+/* Cards create their own stacking context (slideUp transform), so the card
+   holding an open picker must be lifted above the ones rendered after it. */
+.retro-card.picker-open {
+  position: relative;
+  z-index: 20;
+}
+
+.emoji-picker {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  margin-top: 4px;
+  display: grid;
+  gap: 2px;
+  padding: 5px 6px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-glass);
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+  z-index: 10;
+}
+
+.emoji-picker button:hover {
+  background: var(--bg-glass-hover);
+}
+
+.column-empty-filtered {
+  padding: 16px 4px;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+/* Reordering is disabled while filtering; hint it on the cards */
+.column-filtered .retro-card {
+  cursor: default;
 }
 
 .participant-avatar {
@@ -140,29 +231,209 @@
   opacity: 0.85;
 }
 
-.locked-banner {
-  position: absolute;
-  top: 12px;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 6px 20px;
-  background: rgba(251, 191, 36, 0.15);
-  border: 1px solid rgba(251, 191, 36, 0.3);
-  color: var(--accent-amber);
-  font-size: 0.8rem;
+/* Persistent board status, shown in the sidebar */
+.board-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  font-size: 0.7rem;
   font-weight: 500;
   border-radius: 999px;
-  z-index: 40;
+  white-space: nowrap;
+}
+
+.status-chip svg {
+  flex-shrink: 0;
+}
+
+.status-chip.locked {
+  background: rgba(251, 191, 36, 0.12);
+  border: 1px solid rgba(251, 191, 36, 0.3);
+  color: var(--accent-amber);
+}
+
+.status-chip.blind {
+  background: rgba(167, 139, 250, 0.12);
+  border: 1px solid rgba(167, 139, 250, 0.3);
+  color: var(--accent-purple);
+}
+
+/* Actions menu, anchored to the bottom of the sidebar */
+.board-menu {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  z-index: 60;
+}
+
+.board-menu-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  color: var(--text-secondary);
+  background: var(--bg-glass);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--border-glass);
+  box-shadow: var(--shadow);
+  transition: all var(--transition-fast);
+}
+
+.board-menu-toggle:hover,
+.board-menu.open .board-menu-toggle {
+  color: var(--text-primary);
+  background: var(--bg-glass-hover);
+  border-color: var(--border-glass-hover);
+}
+
+.board-menu.open .board-menu-toggle svg {
+  transform: rotate(90deg);
+}
+
+.board-menu-toggle svg {
+  transition: transform var(--transition-fast);
+}
+
+.board-menu-panel {
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  min-width: 190px;
+  animation: menu-rise 120ms ease-out;
+  transform-origin: bottom left;
+}
+
+@keyframes menu-rise {
+  from { opacity: 0; transform: translateY(6px) scale(0.97); }
+  to   { opacity: 1; transform: none; }
+}
+
+.board-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  text-decoration: none;
+  text-align: left;
+  transition: all var(--transition-fast);
+}
+
+.board-menu-item:hover:not(:disabled) {
+  background: var(--bg-glass-hover);
+  color: var(--text-primary);
+  text-decoration: none;
+}
+
+.board-menu-item:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.board-menu-item svg {
+  flex-shrink: 0;
+}
+
+.board-menu-hint {
+  margin-left: auto;
+  font-size: 0.7rem;
+  font-weight: 400;
+  opacity: 0.8;
+  white-space: nowrap;
+}
+
+/* Transient notifications, above everything */
+.toast-stack {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  z-index: 200;
   pointer-events: none;
 }
 
-.board-toolbar {
-  position: absolute;
-  top: 12px;
-  right: 12px;
+/* Opaque base layer: a toast sits over column headers and must stay legible.
+   Tints are painted as a gradient layer on top of it, never as alpha. */
+.toast {
   display: flex;
-  gap: 6px;
-  z-index: 40;
+  align-items: center;
+  gap: 8px;
+  max-width: 380px;
+  padding: 9px 16px;
+  font-size: 0.78rem;
+  font-weight: 500;
+  border-radius: 999px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-glass);
+  color: var(--text-primary);
+  box-shadow: var(--shadow);
+  animation: toast-in 160ms ease-out;
+}
+
+.toast.leaving {
+  animation: toast-out 260ms ease-in forwards;
+}
+
+.toast svg {
+  flex-shrink: 0;
+}
+
+.toast.error {
+  background: linear-gradient(rgba(248, 113, 113, 0.18), rgba(248, 113, 113, 0.18)), var(--bg-secondary);
+  border-color: rgba(248, 113, 113, 0.35);
+  color: var(--accent-red);
+}
+
+.toast.warn {
+  background: linear-gradient(rgba(251, 191, 36, 0.18), rgba(251, 191, 36, 0.18)), var(--bg-secondary);
+  border-color: rgba(251, 191, 36, 0.35);
+  color: var(--accent-amber);
+}
+
+.toast.blind {
+  background: linear-gradient(rgba(167, 139, 250, 0.18), rgba(167, 139, 250, 0.18)), var(--bg-secondary);
+  border-color: rgba(167, 139, 250, 0.35);
+  color: var(--accent-purple);
+}
+
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(-10px) scale(0.96); }
+  to   { opacity: 1; transform: none; }
+}
+
+@keyframes toast-out {
+  from { opacity: 1; transform: none; }
+  to   { opacity: 0; transform: translateY(-8px) scale(0.97); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast,
+  .toast.leaving,
+  .board-menu-panel {
+    animation: none;
+  }
 }
 
 /* Remote cursors */
@@ -678,6 +949,10 @@ retro-column {
 
 /* Responsive */
 @media (max-width: 768px) {
+  .board-layout {
+    --sidebar-w: 60px;
+  }
+
   .sidebar {
     width: 60px;
     min-width: 60px;

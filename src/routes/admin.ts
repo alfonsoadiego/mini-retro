@@ -46,7 +46,13 @@ adminRoutes.patch("/boards/:id", async (c) => {
     return c.json({ error: "Board name too long (max 100)" }, 400);
   }
 
-  const board = updateBoard(id, body);
+  // hidden_by is owned by the board:reveal flow; revealing here clears it.
+  const board = updateBoard(id, {
+    name: body.name,
+    is_active: body.is_active,
+    reveal_cards: body.reveal_cards,
+    ...(body.reveal_cards === 1 ? { hidden_by: null, hidden_by_name: null } : {}),
+  });
   if (!board) return c.json({ error: "Board not found" }, 404);
   return c.json(board);
 });

@@ -1,4 +1,5 @@
-import { LitElement, html } from "lit";
+import { LitElement, html, svg } from "lit";
+import { repeat } from "lit/directives/repeat.js";
 import { getCurrentUser, redirectToLogin, getWsToken, type UserInfo } from "../shared/auth.ts";
 import { WsClient } from "./ws-client.ts";
 import { store, type BoardState, type BoardData, type Participant, type Card, type Column, type Reaction } from "./store.ts";
@@ -7,18 +8,68 @@ import "./components/retro-column.ts";
 import "./components/cursor-overlay.ts";
 import { playCardAdded, playReaction, playJoined, playLeft } from "./sounds.ts";
 
+// `svg` (not `html`) for the inner shapes: interpolating them as HTML would
+// create HTMLUnknownElements that never paint.
+const icon = (shapes: unknown) => html`
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    ${shapes}
+  </svg>
+`;
+
+const EYE_ICON = icon(svg`
+  <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z" /><circle cx="12" cy="12" r="3" />
+`);
+const EYE_OFF_ICON = icon(svg`
+  <path d="M10.6 6.2A9.9 9.9 0 0 1 12 6c6.4 0 10 6 10 6a17 17 0 0 1-2.7 3.4M6.6 6.6A17 17 0 0 0 2 12s3.6 6 10 6a9.7 9.7 0 0 0 3.5-.6" />
+  <path d="m2 2 20 20" /><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" />
+`);
+const LOCK_ICON = icon(svg`
+  <rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" />
+`);
+const UNLOCK_ICON = icon(svg`
+  <rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 7.5-2" />
+`);
+const EXPORT_ICON = icon(svg`
+  <path d="M12 3v12" /><path d="m7 10 5 5 5-5" /><path d="M4 20h16" />
+`);
+const MENU_ICON = icon(svg`
+  <circle cx="5" cy="12" r="1.5" /><circle cx="12" cy="12" r="1.5" /><circle cx="19" cy="12" r="1.5" />
+`);
+
+const TOAST_LIFETIME_MS = 3500;
+const TOAST_EXIT_MS = 260;
+
+const ALERT_ICON = icon(svg`
+  <circle cx="12" cy="12" r="9" /><path d="M12 8v5" /><path d="M12 16h.01" />
+`);
+
+type ToastTone = "info" | "warn" | "error" | "blind";
+
+interface Toast {
+  id: number;
+  text: string;
+  tone: ToastTone;
+  icon: unknown;
+  leaving: boolean;
+}
+
 export class RetroBoardApp extends LitElement {
   static properties = {
     user: { state: true },
     boardState: { state: true },
     loading: { state: true },
     error: { state: true },
+    menuOpen: { state: true },
+    toasts: { state: true },
   };
 
   declare user: UserInfo | null;
   declare boardState: BoardState;
   declare loading: boolean;
   declare error: string;
+  declare menuOpen: boolean;
+  declare toasts: Toast[];
 
   createRenderRoot() { return this; }
 
@@ -27,6 +78,31 @@ export class RetroBoardApp extends LitElement {
   private lastCursorSend = 0;
   private lastCursorX = -1;
   private lastCursorY = -1;
+  private nextToastId = 0;
+  private toastTimers = new Set<number>();
+
+  private _handleDocumentClick = (e: MouseEvent) => {
+    if (!this.menuOpen) return;
+    const menu = this.querySelector(".board-menu");
+    if (menu && !menu.contains(e.target as Node)) this.menuOpen = false;
+  };
+
+  /** Shows a notification that fades itself out. */
+  private _showToast(text: string, tone: ToastTone = "info", toastIcon: unknown = ALERT_ICON) {
+    const id = ++this.nextToastId;
+    this.toasts = [...(this.toasts || []), { id, text, tone, icon: toastIcon, leaving: false }];
+
+    const fade = window.setTimeout(() => {
+      this.toasts = this.toasts.map((t) => (t.id === id ? { ...t, leaving: true } : t));
+      const drop = window.setTimeout(() => {
+        this.toasts = this.toasts.filter((t) => t.id !== id);
+        this.toastTimers.delete(drop);
+      }, TOAST_EXIT_MS);
+      this.toastTimers.add(drop);
+      this.toastTimers.delete(fade);
+    }, TOAST_LIFETIME_MS);
+    this.toastTimers.add(fade);
+  }
 
   private _handleMouseMove = (e: MouseEvent) => {
     const now = Date.now();
@@ -88,16 +164,25 @@ export class RetroBoardApp extends LitElement {
       const board = msg.board as any;
       store.setBoardState(board as BoardData);
       store.setLocked(board.is_active === 0);
-      store.setRevealed(board.reveal_cards !== 0);
+      store.setRevealed(board.reveal_cards !== 0, board.hidden_by ?? null, board.hidden_by_name ?? null);
       this.loading = false;
     });
 
     this.ws.on("board:locked", (msg) => {
-      store.setLocked(msg.locked as boolean);
+      const locked = msg.locked as boolean;
+      store.setLocked(locked);
+      locked
+        ? this._showToast("Board locked — read only", "warn", LOCK_ICON)
+        : this._showToast("Board unlocked", "info", UNLOCK_ICON);
     });
 
     this.ws.on("board:revealed", (msg) => {
-      store.setRevealed(msg.revealed as boolean);
+      const revealed = msg.revealed as boolean;
+      const hiddenByName = (msg.hiddenByName as string | null) ?? null;
+      store.setRevealed(revealed, (msg.hiddenBy as string | null) ?? null, hiddenByName);
+      revealed
+        ? this._showToast("Cards revealed", "info", EYE_ICON)
+        : this._showToast(`Cards hidden by ${hiddenByName ?? "an admin"}`, "blind", EYE_OFF_ICON);
     });
 
     this.ws.on("participants:list", (msg) => {
@@ -167,15 +252,20 @@ export class RetroBoardApp extends LitElement {
 
     this.ws.on("error", (msg) => {
       console.error("Server error:", msg.message);
+      this._showToast(msg.message as string, "error", ALERT_ICON);
     });
 
     this.ws.connect();
+    document.addEventListener("click", this._handleDocumentClick);
   }
 
   disconnectedCallback() {
     super.disconnectedCallback();
     this.ws?.disconnect();
     this.unsubscribe?.();
+    document.removeEventListener("click", this._handleDocumentClick);
+    for (const timer of this.toastTimers) clearTimeout(timer);
+    this.toastTimers.clear();
   }
 
   private _sendMessage(msg: Record<string, unknown>) {
@@ -211,43 +301,95 @@ export class RetroBoardApp extends LitElement {
       `;
     }
 
-    const { board, participants, cursors, locked, revealed, connectionStatus } = this.boardState || {};
+    const { board, participants, cursors, locked, revealed, hiddenBy, hiddenByName, authorFilter, connectionStatus } =
+      this.boardState || {};
     if (!board) return html`<div class="loading">Loading board...</div>`;
 
     const isAdmin = this.user?.roles?.includes("retro-admin") || false;
     const boardId = window.location.pathname.split("/board/")[1];
 
+    // Cards can only be revealed by whoever hid them (legacy boards have no owner).
+    const isHider = !hiddenBy || hiddenBy === this.user?.sub;
+    const canToggleReveal = revealed || isHider;
+
     return html`
       <div class="board-layout ${locked ? "board-locked" : ""}">
+        <div class="toast-stack" role="status" aria-live="polite">
+          ${repeat(
+            this.toasts || [],
+            (t) => t.id,
+            (t) => html`
+              <div class="toast ${t.tone} ${t.leaving ? "leaving" : ""}">
+                ${t.icon}<span>${t.text}</span>
+              </div>
+            `
+          )}
+        </div>
+
         <retro-participant-sidebar
           .boardName=${board.name}
           .participants=${participants}
           .currentUserSub=${this.user?.sub || ""}
           .connectionStatus=${connectionStatus}
+          .locked=${locked || false}
+          .revealed=${revealed !== false}
+          .hiddenByName=${hiddenByName || ""}
+          .authorFilter=${authorFilter || []}
+          @toggle-author=${(e: CustomEvent) => store.toggleAuthorFilter(e.detail.sub)}
+          @clear-author-filter=${() => store.clearAuthorFilter()}
         ></retro-participant-sidebar>
 
         <div class="board-main"
           @mousemove=${this._handleMouseMove}
           @mouseleave=${this._handleMouseLeave}
         >
-          ${locked ? html`<div class="locked-banner">Board locked — read only</div>` : null}
 
-          <div class="board-toolbar">
-            ${isAdmin ? html`
-              <button class="btn ${revealed ? "btn-ghost" : "btn-primary"}" style="font-size:0.75rem;padding:6px 12px"
-                @click=${() => this._sendMessage({ type: "board:reveal", revealed: !revealed })}
-                title=${revealed ? "Hide cards from other users (blind writing)" : "Reveal all cards"}>
-                ${revealed ? "Hide cards" : "Reveal cards"}
-              </button>
-              <button class="btn ${locked ? "btn-primary" : "btn-ghost"}" style="font-size:0.75rem;padding:6px 12px"
-                @click=${() => this._sendMessage({ type: "board:lock", locked: !locked })}>
-                ${locked ? "Unlock" : "Lock board"}
-              </button>
-            ` : null}
-            <a class="btn btn-ghost" style="font-size:0.75rem;padding:6px 12px;text-decoration:none"
-              href="/api/boards/${boardId}/export" target="_blank">
-              Export .md
-            </a>
+          <div class="board-menu ${this.menuOpen ? "open" : ""}">
+            ${this.menuOpen
+              ? html`
+                <div class="board-menu-panel glass" role="menu">
+                  ${isAdmin ? html`
+                    <button class="board-menu-item" role="menuitem"
+                      ?disabled=${!canToggleReveal}
+                      title=${!canToggleReveal
+                        ? `Only ${hiddenByName ?? "the person who hid them"} can reveal the cards`
+                        : revealed
+                          ? "Hide cards from other users (blind writing)"
+                          : "Reveal all cards"}
+                      @click=${() => {
+                        this._sendMessage({ type: "board:reveal", revealed: !revealed });
+                        this.menuOpen = false;
+                      }}>
+                      ${revealed ? EYE_OFF_ICON : EYE_ICON}
+                      <span>${revealed ? "Hide cards" : "Reveal cards"}</span>
+                      ${!canToggleReveal
+                        ? html`<small class="board-menu-hint">${hiddenByName}</small>`
+                        : null}
+                    </button>
+                    <button class="board-menu-item" role="menuitem"
+                      @click=${() => {
+                        this._sendMessage({ type: "board:lock", locked: !locked });
+                        this.menuOpen = false;
+                      }}>
+                      ${locked ? UNLOCK_ICON : LOCK_ICON}
+                      <span>${locked ? "Unlock board" : "Lock board"}</span>
+                    </button>
+                  ` : null}
+                  <a class="board-menu-item" role="menuitem"
+                    href="/api/boards/${boardId}/export" target="_blank"
+                    @click=${() => { this.menuOpen = false; }}>
+                    ${EXPORT_ICON}
+                    <span>Export .md</span>
+                  </a>
+                </div>
+              `
+              : null}
+            <button class="board-menu-toggle"
+              aria-label="Board actions"
+              aria-expanded=${this.menuOpen ? "true" : "false"}
+              @click=${() => { this.menuOpen = !this.menuOpen; }}>
+              ${MENU_ICON}
+            </button>
           </div>
 
           <retro-cursor-overlay .cursors=${cursors}></retro-cursor-overlay>
@@ -258,6 +400,7 @@ export class RetroBoardApp extends LitElement {
                 .currentUserSub=${this.user?.sub || ""}
                 .locked=${locked || false}
                 .revealed=${revealed !== false}
+                .authorFilter=${authorFilter || []}
                 @send-message=${(e: CustomEvent) => this._sendMessage(e.detail)}
               ></retro-column>
             `

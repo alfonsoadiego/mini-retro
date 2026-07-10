@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from "bun:test";
 import { setupTestDb, resetDb } from "../helpers/db.ts";
-import { createBoard, getBoardFull, updateBoard } from "../../src/models/board.ts";
+import { createBoard, getBoardFull, updateBoard, canRevealCards } from "../../src/models/board.ts";
 import { getColumns } from "../../src/models/column.ts";
 import { getCard } from "../../src/models/card.ts";
 import {
@@ -293,6 +293,31 @@ describe("Board operations via models (simulating WS handler flow)", () => {
       "secret 1",
       "secret 2",
     ]);
+  });
+
+  it("should only let the hider reveal the cards again", () => {
+    const board = createBoard("Consent Retro", "admin-1");
+
+    // Alice hides the cards — she becomes the owner of the reveal
+    updateBoard(board.id, { reveal_cards: 0, hidden_by: "admin-1", hidden_by_name: "Alice" });
+    const hidden = getBoardFull(board.id)!;
+    expect(hidden.reveal_cards).toBe(0);
+    expect(canRevealCards(hidden, "admin-1")).toBe(true);
+
+    // Bob, also an admin, cannot reveal them
+    expect(canRevealCards(hidden, "admin-2")).toBe(false);
+
+    // Alice reveals: ownership is released
+    const revealed = updateBoard(board.id, {
+      reveal_cards: 1,
+      hidden_by: null,
+      hidden_by_name: null,
+    });
+    expect(revealed!.reveal_cards).toBe(1);
+    expect(revealed!.hidden_by).toBeNull();
+
+    // With the cards revealed, any admin may hide them next time
+    expect(canRevealCards(revealed!, "admin-2")).toBe(true);
   });
 
   it("should keep reveal_cards independent of is_active", () => {

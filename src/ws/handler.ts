@@ -1,7 +1,7 @@
 import type { Context } from "hono";
 import type { ServerWebSocket } from "bun";
 import { verifySession } from "../auth/session.ts";
-import { getBoard, getBoardFull, updateBoard } from "../models/board.ts";
+import { getBoard, getBoardFull, updateBoard, canRevealCards } from "../models/board.ts";
 import { addCard, updateCard, deleteCard, moveCard, getCard, toggleReaction } from "../models/card.ts";
 import { addColumn, renameColumn, recolorColumn, deleteColumn } from "../models/column.ts";
 import { parseClientMessage } from "./messages.ts";
@@ -228,11 +228,37 @@ export const wsHandler = {
           ws.send(JSON.stringify({ type: "error", message: "Admin required" }));
           break;
         }
-        const updated = updateBoard(boardId, { reveal_cards: msg.revealed ? 1 : 0 });
+
+        const current = getBoard(boardId);
+        if (!current) break;
+
+        if (msg.revealed && !canRevealCards(current, user.sub)) {
+          ws.send(
+            JSON.stringify({
+              type: "error",
+              message: `Only ${current.hidden_by_name ?? "the person who hid them"} can reveal the cards`,
+            })
+          );
+          break;
+        }
+
+        const updated = msg.revealed
+          ? updateBoard(boardId, { reveal_cards: 1, hidden_by: null, hidden_by_name: null })
+          : updateBoard(boardId, {
+              reveal_cards: 0,
+              hidden_by: user.sub,
+              hidden_by_name: user.name,
+            });
+
         if (updated) {
           broadcastToAll(
             boardId,
-            JSON.stringify({ type: "board:revealed", revealed: msg.revealed })
+            JSON.stringify({
+              type: "board:revealed",
+              revealed: msg.revealed,
+              hiddenBy: updated.hidden_by,
+              hiddenByName: updated.hidden_by_name,
+            })
           );
         }
         break;
