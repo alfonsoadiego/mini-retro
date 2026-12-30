@@ -173,3 +173,7 @@ All mutations are persisted to SQLite before being broadcast. Author identity co
 - **Single instance only**: SQLite doesn't support concurrent writes from multiple processes. Don't scale beyond 1 replica.
 - **No drag-and-drop**: Cards can be moved between columns via the API but there's no drag UI yet.
 - **No voting**: Standard retro feature, not implemented yet.
+
+## License
+
+[MIT](LICENSE). This repository is a mirror of my self-hosted GitLab.
